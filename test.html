@@ -1,0 +1,2423 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Monitoring Dashboard - Multi-Tab Matrix</title>
+    <!-- Fonts & Bootstrap 5 CSS / Icons -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
+    <!-- SheetJS & SortableJS -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
+    
+    <style>
+        :root {
+            --bs-body-font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            --bs-body-bg: #f4f6f9;
+        }
+
+        body { font-size: 0.9rem; color: #334155; }
+        
+        /* Modern Cards & Containers */
+        .card-custom {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+            transition: all 0.2s ease;
+        }
+
+        /* Interactive KPI Cards */
+        .kpi-card { 
+            border: none; 
+            border-radius: 12px; 
+            transition: transform 0.2s ease, box-shadow 0.2s ease; 
+            cursor: grab; 
+            position: relative;
+            overflow: hidden;
+        }
+        .kpi-card:active { cursor: grabbing; }
+        .kpi-card:hover { transform: translateY(-3px); box-shadow: 0 10px 20px rgba(0,0,0,0.12) !important; }
+        .kpi-subtext { font-size: 0.75rem; opacity: 0.9; }
+        .drag-handle { cursor: grab; opacity: 0.5; transition: opacity 0.2s; }
+        .kpi-card:hover .drag-handle { opacity: 1; }
+        
+        .card-color-btn { 
+            cursor: pointer; 
+            border: none; 
+            background: rgba(255,255,255,0.2); 
+            border-radius: 4px;
+            padding: 2px 6px; 
+            color: inherit;
+            transition: background 0.2s;
+        }
+        .card-color-btn:hover { background: rgba(255,255,255,0.35); }
+
+        /* Pivot & Matrix Table Modern Styling */
+        .table-container {
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            overflow: auto;
+            max-height: 600px;
+            background: #fff;
+        }
+
+        .pivot-table { font-size: 0.82rem; margin-bottom: 0; }
+        .pivot-table th, .pivot-table td { 
+            text-align: center; 
+            vertical-align: middle; 
+            border: 1px solid #e2e8f0; 
+            padding: 8px 12px;
+            white-space: nowrap;
+        }
+
+        /* Sticky Headers & Columns */
+        .pivot-table thead th {
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            background-color: #1e293b !important;
+            color: #f8fafc !important;
+        }
+        .pivot-table .row-header { 
+            position: sticky;
+            left: 0;
+            z-index: 5;
+            background-color: #f8fafc;
+            text-align: left; 
+            font-weight: 600; 
+        }
+
+        /* Header Sorting */
+        .pivot-table th.sortable {
+            cursor: pointer;
+            user-select: none;
+            padding-right: 22px !important;
+        }
+        .pivot-table th.sortable:hover { background-color: #334155 !important; }
+        .pivot-table th.sortable::after {
+            content: ' ↕';
+            font-size: 0.75rem;
+            opacity: 0.4;
+            position: absolute;
+            right: 6px;
+        }
+        .pivot-table th.sort-asc::after { content: ' ↑'; opacity: 1; color: #38bdf8; }
+        .pivot-table th.sort-desc::after { content: ' ↓'; opacity: 1; color: #38bdf8; }
+
+        .pivot-table .grand-total { background-color: #f1f5f9; font-weight: 700; }
+        
+        .layer-box { 
+            background-color: #f8fafc; 
+            border: 1px dashed #cbd5e1;
+            border-radius: 8px; 
+            padding: 12px; 
+        }
+        
+        /* Interactive Highlight Cells */
+        .clickable-cell { cursor: pointer; user-select: none; transition: all 0.15s ease; }
+        .clickable-cell:hover { outline: 2px solid #0284c7; outline-offset: -2px; }
+
+        /* Custom Color Preset Classes Sheet 2 */
+        .color-mark-1 { background-color: #dcfce7 !important; color: #166534 !important; font-weight: 600; }
+        .color-mark-2 { background-color: #fef9c3 !important; color: #854d0e !important; font-weight: 600; }
+        .color-mark-3 { background-color: #fee2e2 !important; color: #991b1b !important; font-weight: 600; }
+
+        /* Table Sizes */
+        .table-size-sm { font-size: 0.72rem !important; }
+        .table-size-sm th, .table-size-sm td { padding: 4px 8px !important; }
+        .table-size-md { font-size: 0.82rem !important; }
+        .table-size-md th, .table-size-md td { padding: 8px 12px !important; }
+        .table-size-lg { font-size: 0.92rem !important; }
+        .table-size-lg th, .table-size-lg td { padding: 12px 16px !important; }
+
+        /* Comparison Styling */
+        .bg-file1 { background-color: #eff6ff !important; }
+        .bg-file2 { background-color: #fffbe3 !important; }
+
+        /* Filter Item Styling */
+        .filter-item { background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px; }
+
+        /* Tab Navigation Modern Styling */
+        .nav-tabs { border-bottom: 2px solid #e2e8f0; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; }
+        .nav-tabs .nav-link { 
+            font-weight: 600; 
+            color: #64748b; 
+            border: none;
+            border-bottom: 3px solid transparent;
+            padding: 10px 18px;
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+        .nav-tabs .nav-link:hover { color: #0284c7; }
+        .nav-tabs .nav-link.active { 
+            color: #0284c7; 
+            background: transparent;
+            border-bottom: 3px solid #0284c7; 
+        }
+
+        .btn-close-tab {
+            margin-left: 8px;
+            font-size: 0.85rem;
+            color: #94a3b8;
+            cursor: pointer;
+            border: none;
+            background: transparent;
+            padding: 0 4px;
+            border-radius: 50%;
+            transition: all 0.2s;
+        }
+        .btn-close-tab:hover {
+            color: #ef4444;
+            background-color: #fee2e2;
+        }
+
+        /* Overlay Loading Spinner */
+        #loadingOverlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(4px);
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+    </style>
+</head>
+<body class="p-3 p-md-4">
+
+    <!-- Loading Spinner Overlay -->
+    <div id="loadingOverlay" style="display: none;">
+        <div class="spinner-border text-primary mb-3" style="width: 3.5rem; height: 3.5rem;" role="status">
+            <span class="visually-hidden">Loading...</span>
+        </div>
+        <div class="fw-bold text-dark fs-5" id="loadingText">Sedang Memproses Data...</div>
+    </div>
+
+    <div class="container-fluid max-width-xxl">
+        <!-- Header -->
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+            <div>
+                <h3 class="fw-bold text-dark mb-1 d-flex align-items-center gap-2">
+                    <i class="bi bi-bar-chart-line-fill text-primary"></i> Dashboard Monitoring Aplikasi
+                </h3>
+                <span class="text-muted small">Multi-Sheet Dashboard | Dynamic Pivot & Interactive Status Matrix</span>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                <button class="btn btn-outline-danger btn-sm fw-semibold shadow-sm" id="btnResetSettings" title="Kembalikan semua settingan ke default">
+                    <i class="bi bi-arrow-counterclockwise"></i> Reset Setting
+                </button>
+                <div id="statusBadge" class="badge bg-secondary fs-6 px-3 py-2 rounded-pill shadow-sm">Siap Memuat Data</div>
+            </div>
+        </div>
+
+        <!-- Panel Filter Tanggal / Upload File -->
+        <div class="card-custom p-3 p-md-4 mb-4">
+            <div class="row g-3 align-items-end">
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold text-dark small mb-1">🗓️ Tanggal File 1 (Utama):</label>
+                    <input type="date" id="datePicker1" class="form-control form-control-sm" value="2026-08-18">
+                </div>
+                <div class="col-md-3">
+                    <div class="form-check mb-1">
+                        <input class="form-check-input" type="checkbox" id="enableDate2">
+                        <label class="form-check-label fw-semibold text-dark small" for="enableDate2">Tambah File 2 (Pembanding)</label>
+                    </div>
+                    <input type="date" id="datePicker2" class="form-control form-control-sm" value="2026-08-17" disabled>
+                </div>
+                <div class="col-md-2">
+                    <button id="btnLoad" class="btn btn-primary btn-sm w-100 fw-bold shadow-sm py-2">
+                        <i class="bi bi-arrow-repeat"></i> Tarik Data
+                    </button>
+                </div>
+                <div class="col-md-4 text-md-end border-md-start ps-md-4">
+                    <label class="form-label text-muted small d-block mb-1">Upload Manual (Maksimal 2 File):</label>
+                    <input type="file" id="manualFile" class="form-control form-control-sm ms-md-auto" style="max-width: 320px;" accept=".xlsx, .xls" multiple>
+                </div>
+            </div>
+        </div>
+
+        <!-- Dashboard Content Container dengan Tab Navigation -->
+        <div id="dashboardContent" style="display: none;">
+            <!-- Info File Terbaca -->
+            <div class="alert alert-primary border-0 shadow-sm py-2 px-3 mb-4 d-flex justify-content-between align-items-center rounded-3" id="fileLoadedInfo">
+                <span>📁 Data terhubung.</span>
+            </div>
+
+            <!-- TAB NAVIGATION DENGAN DYNAMIC SHEETS -->
+            <ul class="nav nav-tabs mb-4" id="dashboardTabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active" id="tab-dynamic-pivot" data-bs-toggle="tab" data-bs-target="#panel-dynamic-pivot" type="button" role="tab">
+                        <i class="bi bi-table me-1"></i> Dynamic Pivot Custom (Sheet 1)
+                    </button>
+                </li>
+                <li class="nav-item d-flex align-items-center" role="presentation" id="tab-item-matrix-summary">
+                    <button class="nav-link" id="tab-matrix-summary" data-bs-toggle="tab" data-bs-target="#panel-matrix-summary" type="button" role="tab">
+                        <i class="bi bi-grid-3x3-gap-fill me-1"></i> Matrix Status Summary (Sheet 2)
+                    </button>
+                    <button class="btn-close-tab" onclick="deleteSheet('panel-matrix-summary', 'tab-item-matrix-summary')" title="Hapus Sheet ini">&times;</button>
+                </li>
+                <!-- Dynamic Tabs untuk Nex Mobi 88 Types akan muncul di sini -->
+            </ul>
+
+            <div class="tab-content" id="dashboardTabsContent">
+                
+                <!-- ================= SHEET 1: DYNAMIC PIVOT ================= -->
+                <div class="tab-pane fade show active" id="panel-dynamic-pivot" role="tabpanel">
+                    
+                    <!-- DRAGGABLE KPI CARDS CONTAINER -->
+                    <div class="row g-3 mb-4" id="draggableKpiContainer">
+                        <div class="col-md" data-id="card-app">
+                            <div class="card kpi-card p-3 shadow-sm h-100" id="kpi-card-1" style="background-color: #0284c7; color: #ffffff;">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <span class="fw-semibold small">Total Pengajuan</span>
+                                    <div class="d-flex align-items-center gap-1">
+                                        <button class="card-color-btn" onclick="openKpiColorModal(1)"><i class="bi bi-palette-fill"></i></button>
+                                        <i class="bi bi-grip-horizontal drag-handle"></i>
+                                    </div>
+                                </div>
+                                <h3 class="fw-bold id-total-app mb-1">0</h3>
+                                <div class="kpi-subtext id-sub-app"></div>
+                            </div>
+                        </div>
+
+                        <div class="col-md" data-id="card-approve">
+                            <div class="card kpi-card p-3 shadow-sm h-100" id="kpi-card-2" style="background-color: #16a34a; color: #ffffff;">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <span class="fw-semibold small">Approved (01.Approve)</span>
+                                    <div class="d-flex align-items-center gap-1">
+                                        <button class="card-color-btn" onclick="openKpiColorModal(2)"><i class="bi bi-palette-fill"></i></button>
+                                        <i class="bi bi-grip-horizontal drag-handle"></i>
+                                    </div>
+                                </div>
+                                <h3 class="fw-bold id-total-approve mb-1">0</h3>
+                                <div class="kpi-subtext id-sub-approve"></div>
+                            </div>
+                        </div>
+
+                        <div class="col-md" data-id="card-inprocess">
+                            <div class="card kpi-card p-3 shadow-sm h-100" id="kpi-card-3" style="background-color: #eab308; color: #1e293b;">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <span class="fw-semibold small">In Process (04.In Process)</span>
+                                    <div class="d-flex align-items-center gap-1">
+                                        <button class="card-color-btn" onclick="openKpiColorModal(3)"><i class="bi bi-palette-fill"></i></button>
+                                        <i class="bi bi-grip-horizontal drag-handle"></i>
+                                    </div>
+                                </div>
+                                <h3 class="fw-bold id-total-inprocess mb-1">0</h3>
+                                <div class="kpi-subtext id-sub-inprocess"></div>
+                            </div>
+                        </div>
+
+                        <div class="col-md" data-id="card-leads">
+                            <div class="card kpi-card p-3 shadow-sm h-100" id="kpi-card-4" style="background-color: #334155; color: #ffffff;">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <span class="fw-semibold small">Leads (05.Leads)</span>
+                                    <div class="d-flex align-items-center gap-1">
+                                        <button class="card-color-btn" onclick="openKpiColorModal(4)"><i class="bi bi-palette-fill"></i></button>
+                                        <i class="bi bi-grip-horizontal drag-handle"></i>
+                                    </div>
+                                </div>
+                                <h3 class="fw-bold id-total-leads mb-1">0</h3>
+                                <div class="kpi-subtext id-sub-leads"></div>
+                            </div>
+                        </div>
+
+                        <div class="col-md" data-id="card-af">
+                            <div class="card kpi-card p-3 shadow-sm h-100" id="kpi-card-5" style="background-color: #0891b2; color: #ffffff;">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <span class="fw-semibold small">Total AF (Miliar)</span>
+                                    <div class="d-flex align-items-center gap-1">
+                                        <button class="card-color-btn" onclick="openKpiColorModal(5)"><i class="bi bi-palette-fill"></i></button>
+                                        <i class="bi bi-grip-horizontal drag-handle"></i>
+                                    </div>
+                                </div>
+                                <h3 class="fw-bold id-total-af mb-1">Rp 0</h3>
+                                <div class="kpi-subtext id-sub-af"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Panel Control Dynamic Pivot Table -->
+                    <div class="card-custom p-3 p-md-4 mb-4">
+                        <h6 class="fw-bold text-dark mb-3"><i class="bi bi-sliders me-1"></i> Pengaturan Baris (Row) & Kolom (Column)</h6>
+                        
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-6 border-md-end pe-md-3">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="fw-semibold text-primary small">📌 Hirarki Baris (Rows)</span>
+                                    <button class="btn btn-xs btn-outline-primary" id="btnAddRow"><i class="bi bi-plus-circle"></i> Tambah Lapis Baris</button>
+                                </div>
+                                <div id="rowContainer" class="layer-box d-flex flex-column gap-2"></div>
+                            </div>
+
+                            <div class="col-md-6 ps-md-3">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="fw-semibold text-success small">📊 Hirarki Kolom (Columns)</span>
+                                    <button class="btn btn-xs btn-outline-success" id="btnAddCol"><i class="bi bi-plus-circle"></i> Tambah Lapis Kolom</button>
+                                </div>
+                                <div id="colContainer" class="layer-box d-flex flex-column gap-2"></div>
+                            </div>
+                        </div>
+
+                        <!-- Tampilan Nilai Data -->
+                        <div class="row g-3 align-items-center pt-3 border-top mb-2">
+                            <div class="col-md-2 fw-semibold text-dark small">
+                                ⚙️ Tampilan Data:
+                            </div>
+                            <div class="col-md-5">
+                                <label class="form-label mb-1 small text-muted">Metode Hitung (Value):</label>
+                                <select id="valSelect" class="form-select form-select-sm">
+                                    <option value="COUNT">Jumlah Data (Count Application)</option>
+                                    <option value="SUM_AF">Total Plafond / AF (Sum AF_HO dalam Miliar)</option>
+                                </select>
+                            </div>
+                            <div class="col-md-5">
+                                <label class="form-label mb-1 small text-muted">Format Output Angka / Persentase:</label>
+                                <select id="displayModeSelect" class="form-select form-select-sm fw-semibold">
+                                    <option value="VALUE">Nominal / Jumlah (Nilai Asli)</option>
+                                    <option value="PCT_GRAND">% Terhadap Grand Total (Keseluruhan)</option>
+                                    <option value="PCT_ROW">% Terhadap Total Baris (Per Row)</option>
+                                    <option value="PCT_COL">% Terhadap Total Kolom (Per Column)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- PANEL CONDITIONAL FORMATTING TABEL -->
+                        <div id="conditionalFormattingPanel" class="pt-3 border-top" style="display: none;">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="fw-semibold text-dark small"><i class="bi bi-palette-fill text-warning me-1"></i> Conditional Formatting Warna Diff (%) Tabel</span>
+                                <button class="btn btn-xs btn-primary" id="btnAddColorRule"><i class="bi bi-plus-lg"></i> Tambah Aturan Warna Tabel</button>
+                            </div>
+                            <div id="colorRulesContainer" class="d-flex flex-column gap-2"></div>
+                        </div>
+                    </div>
+
+                    <!-- PANEL FILTER KOLOM DATA INTERAKTIF (SHEET 1) -->
+                    <div class="card-custom p-3 p-md-4 mb-4">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <h6 class="fw-bold text-dark mb-0"><i class="bi bi-funnel-fill text-primary me-1"></i> Filter Data berdasarkan Kolom (Sheet 1)</h6>
+                            <button class="btn btn-xs btn-outline-primary" id="btnAddFilter"><i class="bi bi-plus-circle"></i> Tambah Filter Kolom</button>
+                        </div>
+                        <div id="filterContainer" class="d-flex flex-column gap-2"></div>
+                    </div>
+
+                    <!-- Tampilan Tabel Pivot Dynamic -->
+                    <div class="card-custom p-3 p-md-4">
+                        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
+                            <div>
+                                <h6 class="fw-bold text-dark mb-0 d-inline-block me-2">📌 Dynamic Matrix Data</h6>
+                                <span class="badge bg-light text-dark border" id="pivotSummaryText"></span>
+                            </div>
+
+                            <div class="d-flex align-items-center gap-2">
+                                <button class="btn btn-sm btn-success fw-semibold shadow-sm" onclick="exportTableToExcel('pivotTable', 'Dynamic_Pivot_Sheet1')">
+                                    <i class="bi bi-file-earmark-excel me-1"></i> Export Excel
+                                </button>
+                                <span class="text-muted small ms-2 me-1"><i class="bi bi-aspect-ratio"></i> Ukuran:</span>
+                                <div class="btn-group btn-group-sm" role="group">
+                                    <button type="button" class="btn btn-outline-secondary" onclick="setTableSize('sm')" id="btnSizeSm">Kecil</button>
+                                    <button type="button" class="btn btn-outline-secondary active" onclick="setTableSize('md')" id="btnSizeMd">Sedang</button>
+                                    <button type="button" class="btn btn-outline-secondary" onclick="setTableSize('lg')" id="btnSizeLg">Besar</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="table-container">
+                            <table class="table table-bordered align-middle pivot-table table-size-md" id="pivotTable">
+                                <thead id="pivotHeader"></thead>
+                                <tbody id="pivotBody"></tbody>
+                                <tfoot class="grand-total" id="pivotFooter"></tfoot>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ================= SHEET 2: MATRIX SUMMARY ================= -->
+                <div class="tab-pane fade" id="panel-matrix-summary" role="tabpanel">
+                    
+                    <!-- Pengaturan Pengelompokan Multi-Lapis (Row & Column) & Filter Sheet 2 -->
+                    <div class="card-custom p-3 p-md-4 mb-4">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h6 class="fw-bold text-dark mb-0"><i class="bi bi-gear-fill me-1"></i> Pengaturan Baris, Kolom & Pewarnaan Sheet 2</h6>
+                            <span class="badge bg-info text-dark">ℹ️ Menampilkan Data File 1 (Utama)</span>
+                        </div>
+
+                        <!-- Multi-Layer Hirarki Row & Col Sheet 2 -->
+                        <div class="row g-3 mb-3 border-bottom pb-3">
+                            <div class="col-md-6 border-md-end pe-md-3">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="fw-semibold text-primary small">📌 Hirarki Baris Sheet 2 (Rows Master)</span>
+                                    <button class="btn btn-xs btn-outline-primary" onclick="addLayerSelect('rowContainerSheet2', 'row-s2', availableHeaders)"><i class="bi bi-plus-circle"></i> Tambah Lapis Baris</button>
+                                </div>
+                                <div id="rowContainerSheet2" class="layer-box d-flex flex-column gap-2"></div>
+                            </div>
+
+                            <div class="col-md-6 ps-md-3">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="fw-semibold text-success small">📊 Hirarki Kolom Sheet 2 (Columns)</span>
+                                    <button class="btn btn-xs btn-outline-success" onclick="addLayerSelect('colContainerSheet2', 'col-s2', availableHeaders)"><i class="bi bi-plus-circle"></i> Tambah Lapis Kolom</button>
+                                </div>
+                                <div id="colContainerSheet2" class="layer-box d-flex flex-column gap-2"></div>
+                            </div>
+                        </div>
+
+                        <!-- OPSI ALAT PEWARNAAN SEL MATRIKS (GREEN, YELLOW, RED) -->
+                        <div class="bg-light p-3 rounded-3 border mb-3">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="fw-semibold text-dark small"><i class="bi bi-brush-fill text-warning me-1"></i> Tool Pewarnaan Sel Matriks (Klik Sel pada Matriks)</span>
+                                <button class="btn btn-xs btn-outline-secondary" onclick="clearAllSheetHighlights('')"><i class="bi bi-eraser"></i> Bersihkan Semua Warna</button>
+                            </div>
+                            <small class="text-muted d-block mb-2">Pilih mode warna di bawah ini, lalu <strong>klik sel angka mana saja pada matriks</strong> untuk menandai dan menghitung total otomatis:</small>
+                            
+                            <div class="d-flex flex-wrap align-items-center gap-3">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="activeColorTool" id="colorNone" value="0">
+                                    <label class="form-check-label small fw-semibold" for="colorNone">⚪ Normal (Hapus Warna)</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="activeColorTool" id="color1" value="1" checked>
+                                    <label class="form-check-label small fw-semibold px-2 py-1 rounded color-mark-1" for="color1">🟢 GREEN (Hijau)</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="activeColorTool" id="color2" value="2">
+                                    <label class="form-check-label small fw-semibold px-2 py-1 rounded color-mark-2" for="color2">🟡 YELLOW (Kuning)</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="activeColorTool" id="color3" value="3">
+                                    <label class="form-check-label small fw-semibold px-2 py-1 rounded color-mark-3" for="color3">🔴 RED (Merah)</label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- PANEL FILTER KHUSUS SHEET 2 -->
+                        <div>
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="fw-semibold text-dark small"><i class="bi bi-funnel-fill text-success me-1"></i> Filter Data Khusus Sheet 2</span>
+                                <button class="btn btn-xs btn-outline-success" id="btnAddFilterSheet2"><i class="bi bi-plus-circle"></i> Tambah Filter Sheet 2</button>
+                            </div>
+                            <div id="filterSheet2Container" class="d-flex flex-column gap-2"></div>
+                        </div>
+                    </div>
+
+                    <!-- CONTAINER 4 TABEL MATRIX STATUS SHEET 2 -->
+                    <div class="d-flex flex-column gap-4">
+                        
+                        <!-- 1. MATRIX APLIKASI IN (MASTER LAYOUT) -->
+                        <div class="card-custom p-3 p-md-4 border-start border-primary border-4">
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <h6 class="fw-bold text-primary mb-0"><i class="bi bi-file-earmark-arrow-in me-1"></i> 1. Matrix Aplikasi In (Total Pengajuan) [Master Layout]</h6>
+                                <button class="btn btn-sm btn-success fw-semibold shadow-sm" onclick="exportTableToExcel('matrixAppInTable', 'Matrix_App_In')">
+                                    <i class="bi bi-file-earmark-excel me-1"></i> Export Excel
+                                </button>
+                            </div>
+                            <div class="table-container">
+                                <table class="table table-bordered align-middle pivot-table table-size-md" id="matrixAppInTable">
+                                    <thead></thead>
+                                    <tbody></tbody>
+                                    <tfoot class="grand-total"></tfoot>
+                                </table>
+                            </div>
+                            <div class="bg-light p-2 rounded-3 mt-2 border d-flex flex-wrap align-items-center gap-3 fs-6" id="sum-appIn"></div>
+                        </div>
+
+                        <!-- 2. MATRIX APLIKASI APPROVE -->
+                        <div class="card-custom p-3 p-md-4 border-start border-success border-4">
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <h6 class="fw-bold text-success mb-0"><i class="bi bi-check-circle-fill me-1"></i> 2. Matrix Aplikasi Approve (01.Approve)</h6>
+                                <button class="btn btn-sm btn-success fw-semibold shadow-sm" onclick="exportTableToExcel('matrixApproveTable', 'Matrix_Approve')">
+                                    <i class="bi bi-file-earmark-excel me-1"></i> Export Excel
+                                </button>
+                            </div>
+                            <div class="table-container">
+                                <table class="table table-bordered align-middle pivot-table table-size-md" id="matrixApproveTable">
+                                    <thead></thead>
+                                    <tbody></tbody>
+                                    <tfoot class="grand-total"></tfoot>
+                                </table>
+                            </div>
+                            <div class="bg-light p-2 rounded-3 mt-2 border d-flex flex-wrap align-items-center gap-3 fs-6" id="sum-approve"></div>
+                        </div>
+
+                        <!-- 3. MATRIX APPROVAL RATE (%) -->
+                        <div class="card-custom p-3 p-md-4 border-start border-warning border-4">
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <h6 class="fw-bold text-warning mb-0"><i class="bi bi-percent me-1"></i> 3. Matrix Approval Rate (%) (Approve / App In)</h6>
+                                <button class="btn btn-sm btn-success fw-semibold shadow-sm" onclick="exportTableToExcel('matrixAppRateTable', 'Matrix_Approval_Rate')">
+                                    <i class="bi bi-file-earmark-excel me-1"></i> Export Excel
+                                </button>
+                            </div>
+                            <div class="table-container">
+                                <table class="table table-bordered align-middle pivot-table table-size-md" id="matrixAppRateTable">
+                                    <thead></thead>
+                                    <tbody></tbody>
+                                    <tfoot class="grand-total"></tfoot>
+                                </table>
+                            </div>
+                            <div class="bg-light p-2 rounded-3 mt-2 border d-flex flex-wrap align-items-center gap-3 fs-6" id="sum-rate"></div>
+                        </div>
+
+                        <!-- 4. MATRIX APLIKASI IN PROCESS -->
+                        <div class="card-custom p-3 p-md-4 border-start border-info border-4">
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <h6 class="fw-bold text-info mb-0"><i class="bi bi-hourglass-split me-1"></i> 4. Matrix Aplikasi In Process (04.In Process)</h6>
+                                <button class="btn btn-sm btn-success fw-semibold shadow-sm" onclick="exportTableToExcel('matrixInProcessTable', 'Matrix_In_Process')">
+                                    <i class="bi bi-file-earmark-excel me-1"></i> Export Excel
+                                </button>
+                            </div>
+                            <div class="table-container">
+                                <table class="table table-bordered align-middle pivot-table table-size-md" id="matrixInProcessTable">
+                                    <thead></thead>
+                                    <tbody></tbody>
+                                    <tfoot class="grand-total"></tfoot>
+                                </table>
+                            </div>
+                            <div class="bg-light p-2 rounded-3 mt-2 border d-flex flex-wrap align-items-center gap-3 fs-6" id="sum-inProcess"></div>
+                        </div>
+
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL EDIT WARNA & KONDISIONAL KPI CARDS -->
+    <div class="modal fade" id="kpiColorModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header border-bottom-0">
+                    <h6 class="modal-title fw-bold text-dark" id="kpiModalTitle">⚙️ Pengaturan Kartu KPI</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="modalKpiId">
+                    <div class="row g-3 mb-3">
+                        <div class="col-6">
+                            <label class="form-label fw-semibold small">Warna Background:</label>
+                            <input type="color" class="form-control form-control-color w-100" id="modalBgColor">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label fw-semibold small">Warna Teks:</label>
+                            <input type="color" class="form-control form-control-color w-100" id="modalTextColor">
+                        </div>
+                    </div>
+
+                    <hr class="my-3">
+                    <h6 class="fw-semibold text-secondary small mb-2">🎯 Conditional Formatting (Diff Selisih %)</h6>
+                    <div class="mb-3">
+                        <label class="form-label small">Kondisi Diff (%):</label>
+                        <div class="input-group input-group-sm">
+                            <select class="form-select" id="modalKpiOp">
+                                <option value=">">&gt; (Lebih Dari)</option>
+                                <option value=">=">&gt;= (Lebih Dari / Sama Dengan)</option>
+                                <option value="<">&lt; (Kurang Dari)</option>
+                                <option value="<=">&lt;= (Kurang Dari / Sama Dengan)</option>
+                                <option value="=">= (Sama Dengan)</option>
+                            </select>
+                            <input type="number" class="form-control" id="modalKpiVal" placeholder="0">
+                        </div>
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <label class="form-label small">Warna Badge saat Terpenuhi:</label>
+                            <input type="color" class="form-control form-control-color w-100" id="modalKpiBadgeBg" value="#16a34a">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small">Warna Teks Badge:</label>
+                            <input type="color" class="form-control form-control-color w-100" id="modalKpiBadgeTxt" value="#ffffff">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-top-0">
+                    <button type="button" class="btn btn-sm btn-light" data-bs-dismiss="modal">Batal</button>
+                    <button type="button" class="btn btn-sm btn-primary fw-semibold" onclick="saveKpiSettings()">Simpan Perubahan</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap 5 JS Bundle -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+        let rawDataStore = [];
+        let availableHeaders = [];
+        let loadedFileNames = [];
+        let currentUniqueColumns = []; 
+        let activeFilters = {};        
+        let activeSheet2Filters = {};  
+        let activeSheetFiltersMap = {};
+        let currentTableSize = 'md';
+        let isRendering = false;
+
+        let cellHighlights = {};
+        let cachedMguKey = '';
+        let cachedAfKey = '';
+        let cachedBrandNexKey = '';
+
+        const defaultKpiConfig = {
+            1: { bg: '#0284c7', txt: '#ffffff', op: '>', val: 0, badgeBg: '#16a34a', badgeTxt: '#ffffff' },
+            2: { bg: '#16a34a', txt: '#ffffff', op: '>', val: 0, badgeBg: '#16a34a', badgeTxt: '#ffffff' },
+            3: { bg: '#eab308', txt: '#1e293b', op: '<', val: 0, badgeBg: '#16a34a', badgeTxt: '#ffffff' },
+            4: { bg: '#334155', txt: '#ffffff', op: '<', val: 0, badgeBg: '#16a34a', badgeTxt: '#ffffff' },
+            5: { bg: '#0891b2', txt: '#ffffff', op: '>', val: 0, badgeBg: '#16a34a', badgeTxt: '#ffffff' }
+        };
+
+        let kpiConfig = JSON.parse(JSON.stringify(defaultKpiConfig));
+        let kpiModalInstance = null;
+
+        function exportTableToExcel(tableId, filename = 'Data_Export') {
+            const table = document.getElementById(tableId);
+            if (!table) return;
+
+            const cloneTable = table.cloneNode(true);
+            
+            cloneTable.querySelectorAll('th').forEach(th => {
+                th.innerText = th.innerText.replace(/[↑↓↕]/g, '').trim();
+            });
+
+            const wb = XLSX.utils.table_to_book(cloneTable, { sheet: filename.substring(0, 31) });
+            XLSX.writeFile(wb, `${filename}_${new Date().toISOString().slice(0,10)}.xlsx`);
+        }
+
+        function makeTableSortable(tableId) {
+            const table = document.getElementById(tableId);
+            if (!table) return;
+
+            const thead = table.querySelector('thead');
+            if (!thead) return;
+
+            const headerRows = thead.querySelectorAll('tr');
+            if (headerRows.length === 0) return;
+            const targetRow = headerRows[headerRows.length - 1];
+            const headers = targetRow.querySelectorAll('th');
+
+            headers.forEach((header, colIndex) => {
+                header.classList.add('sortable');
+
+                header.onclick = () => {
+                    const tbody = table.querySelector('tbody');
+                    if (!tbody) return;
+
+                    const rows = Array.from(tbody.querySelectorAll('tr'));
+                    const currentDir = header.classList.contains('sort-asc') ? 'desc' : 'asc';
+
+                    headers.forEach(h => h.classList.remove('sort-asc', 'sort-desc'));
+                    header.classList.add(`sort-${currentDir}`);
+
+                    rows.sort((a, b) => {
+                        const cellA = a.children[colIndex] ? a.children[colIndex].innerText.trim() : '';
+                        const cellB = b.children[colIndex] ? b.children[colIndex].innerText.trim() : '';
+
+                        const numA = parseFloat(cellA.replace(/[^0-9.-]+/g, ''));
+                        const numB = parseFloat(cellB.replace(/[^0-9.-]+/g, ''));
+
+                        if (!isNaN(numA) && !isNaN(numB)) {
+                            return currentDir === 'asc' ? numA - numB : numB - numA;
+                        } else {
+                            return currentDir === 'asc' ? cellA.localeCompare(cellB) : cellB.localeCompare(cellA);
+                        }
+                    });
+
+                    rows.forEach(row => tbody.appendChild(row));
+                };
+            });
+        }
+
+        function scheduleRender() {
+            if (isRendering) return;
+            isRendering = true;
+            showLoading("Memproses Struktur Tabel & Dynamic Matrix...");
+
+            requestAnimationFrame(() => {
+                setTimeout(() => {
+                    renderDashboard();
+                    isRendering = false;
+                    hideLoading();
+                }, 50);
+            });
+        }
+
+        const LOCAL_STORAGE_KEY = 'dashboard_monitoring_settings_v2';
+
+        function saveAllSettingsToLocalStorage() {
+            const kpiOrder = Array.from(document.querySelectorAll('#draggableKpiContainer > div')).map(el => el.dataset.id);
+            const rows = Array.from(document.querySelectorAll('.layer-select-row')).map(s => s.value);
+            const cols = Array.from(document.querySelectorAll('.layer-select-col')).map(s => s.value);
+
+            const sheet2Rows = Array.from(document.querySelectorAll('.layer-select-row-s2')).map(s => s.value);
+            const sheet2Cols = Array.from(document.querySelectorAll('.layer-select-col-s2')).map(s => s.value);
+
+            const tableRules = Array.from(document.querySelectorAll('.rule-item')).map(item => ({
+                col: item.querySelector('.rule-col-select').value,
+                op: item.querySelector('.rule-operator').value,
+                val: parseFloat(item.querySelector('.rule-target-val').value) || 0,
+                bg: item.querySelector('.rule-bg-color').value,
+                txt: item.querySelector('.rule-txt-color').value
+            }));
+
+            const filters = [];
+            document.querySelectorAll('#filterContainer .filter-item').forEach(f => {
+                const col = f.querySelector('.filter-col-select').value;
+                const val = f.querySelector('.filter-val-select').value;
+                if (col) filters.push({ col: col, val: val });
+            });
+
+            const sheet2Filters = [];
+            document.querySelectorAll('#filterSheet2Container .filter-item').forEach(f => {
+                const col = f.querySelector('.filter-col-select').value;
+                const val = f.querySelector('.filter-val-select').value;
+                if (col) sheet2Filters.push({ col: col, val: val });
+            });
+
+            const dynamicSheetConfigs = {};
+            document.querySelectorAll('.dynamic-nex-panel').forEach(panel => {
+                const suffix = panel.dataset.suffix;
+                const rowSelects = Array.from(panel.querySelectorAll(`.layer-select-row-s2${suffix}`)).map(s => s.value);
+                const colSelects = Array.from(panel.querySelectorAll(`.layer-select-col-s2${suffix}`)).map(s => s.value);
+                
+                const panelFilters = [];
+                panel.querySelectorAll('.filter-item').forEach(f => {
+                    const col = f.querySelector('.filter-col-select').value;
+                    const val = f.querySelector('.filter-val-select').value;
+                    if (col) panelFilters.push({ col: col, val: val });
+                });
+
+                dynamicSheetConfigs[suffix] = {
+                    rows: rowSelects,
+                    cols: colSelects,
+                    filters: panelFilters
+                };
+            });
+
+            const settings = {
+                kpiConfig: kpiConfig,
+                kpiOrder: kpiOrder,
+                rows: rows,
+                cols: cols,
+                sheet2Rows: sheet2Rows,
+                sheet2Cols: sheet2Cols,
+                valType: document.getElementById('valSelect').value,
+                displayMode: document.getElementById('displayModeSelect').value,
+                tableSize: currentTableSize,
+                tableRules: tableRules,
+                filters: filters,
+                sheet2Filters: sheet2Filters,
+                dynamicSheetConfigs: dynamicSheetConfigs,
+                cellHighlights: cellHighlights,
+                date1: document.getElementById('datePicker1').value,
+                enableDate2: document.getElementById('enableDate2').checked,
+                date2: document.getElementById('datePicker2').value
+            };
+
+            localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(settings));
+        }
+
+        function loadSettingsFromLocalStorage() {
+            const saved = localStorage.getItem(LOCAL_STORAGE_KEY);
+            if (!saved) return null;
+            try { return JSON.parse(saved); } catch (e) { return null; }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const kpiContainer = document.getElementById('draggableKpiContainer');
+            new Sortable(kpiContainer, {
+                animation: 150,
+                ghostClass: 'opacity-50',
+                handle: '.drag-handle',
+                onEnd: () => { saveAllSettingsToLocalStorage(); }
+            });
+            kpiModalInstance = new bootstrap.Modal(document.getElementById('kpiColorModal'));
+
+            const saved = loadSettingsFromLocalStorage();
+            if (saved) {
+                if (saved.date1) document.getElementById('datePicker1').value = saved.date1;
+                if (saved.enableDate2 !== undefined) {
+                    document.getElementById('enableDate2').checked = saved.enableDate2;
+                    document.getElementById('datePicker2').disabled = !saved.enableDate2;
+                }
+                if (saved.date2) document.getElementById('datePicker2').value = saved.date2;
+                if (saved.kpiConfig) kpiConfig = saved.kpiConfig;
+                if (saved.cellHighlights) cellHighlights = saved.cellHighlights;
+                if (saved.tableSize) setTableSize(saved.tableSize, false);
+            }
+        });
+
+        document.getElementById('enableDate2').addEventListener('change', (e) => {
+            document.getElementById('datePicker2').disabled = !e.target.checked;
+            saveAllSettingsToLocalStorage();
+        });
+
+        document.getElementById('datePicker1').addEventListener('change', saveAllSettingsToLocalStorage);
+        document.getElementById('datePicker2').addEventListener('change', saveAllSettingsToLocalStorage);
+
+        document.getElementById('btnLoad').addEventListener('click', loadDataByDates);
+        window.addEventListener('DOMContentLoaded', loadDataByDates);
+
+        document.getElementById('btnAddRow').addEventListener('click', () => {
+            addLayerSelect('rowContainer', 'row', availableHeaders);
+            saveAllSettingsToLocalStorage();
+        });
+        document.getElementById('btnAddCol').addEventListener('click', () => {
+            addLayerSelect('colContainer', 'col', availableHeaders);
+            saveAllSettingsToLocalStorage();
+        });
+
+        document.getElementById('btnAddRowSheet2').addEventListener('click', () => {
+            addLayerSelect('rowContainerSheet2', 'row-s2', availableHeaders);
+            saveAllSettingsToLocalStorage();
+        });
+        document.getElementById('btnAddColSheet2').addEventListener('click', () => {
+            addLayerSelect('colContainerSheet2', 'col-s2', availableHeaders);
+            saveAllSettingsToLocalStorage();
+        });
+
+        document.getElementById('valSelect').addEventListener('change', () => {
+            saveAllSettingsToLocalStorage();
+            scheduleRender();
+        });
+        document.getElementById('displayModeSelect').addEventListener('change', () => {
+            saveAllSettingsToLocalStorage();
+            scheduleRender();
+        });
+        document.getElementById('btnAddColorRule').addEventListener('click', () => {
+            addRuleItem();
+            saveAllSettingsToLocalStorage();
+        });
+        document.getElementById('btnAddFilter').addEventListener('click', () => {
+            addFilterRow('filterContainer', activeFilters);
+        });
+        document.getElementById('btnAddFilterSheet2').addEventListener('click', () => {
+            addFilterRow('filterSheet2Container', activeSheet2Filters);
+        });
+
+        document.getElementById('btnResetSettings').addEventListener('click', () => {
+            if (confirm("Apakah Anda yakin ingin mengembalikan semua settingan tabel dan kartu ke default?")) {
+                localStorage.removeItem(LOCAL_STORAGE_KEY);
+                location.reload();
+            }
+        });
+
+        function showLoading(msg = "Sedang Memproses Data...") {
+            document.getElementById('loadingText').innerText = msg;
+            document.getElementById('loadingOverlay').style.display = 'flex';
+        }
+
+        function hideLoading() {
+            document.getElementById('loadingOverlay').style.display = 'none';
+        }
+
+        function openKpiColorModal(id) {
+            document.getElementById('modalKpiId').value = id;
+            const cfg = kpiConfig[id] || defaultKpiConfig[id];
+            
+            document.getElementById('modalBgColor').value = cfg.bg;
+            document.getElementById('modalTextColor').value = cfg.txt;
+            document.getElementById('modalKpiOp').value = cfg.op;
+            document.getElementById('modalKpiVal').value = cfg.val;
+            document.getElementById('modalKpiBadgeBg').value = cfg.badgeBg;
+            document.getElementById('modalKpiBadgeTxt').value = cfg.badgeTxt;
+
+            document.getElementById('kpiModalTitle').innerText = `⚙️ Pengaturan Kartu KPI ${id}`;
+            kpiModalInstance.show();
+        }
+
+        function saveKpiSettings() {
+            const id = document.getElementById('modalKpiId').value;
+            kpiConfig[id] = {
+                bg: document.getElementById('modalBgColor').value,
+                txt: document.getElementById('modalTextColor').value,
+                op: document.getElementById('modalKpiOp').value,
+                val: parseFloat(document.getElementById('modalKpiVal').value) || 0,
+                badgeBg: document.getElementById('modalKpiBadgeBg').value,
+                badgeTxt: document.getElementById('modalKpiBadgeTxt').value
+            };
+
+            const card = document.getElementById(`kpi-card-${id}`);
+            card.style.backgroundColor = kpiConfig[id].bg;
+            card.style.color = kpiConfig[id].txt;
+
+            kpiModalInstance.hide();
+            saveAllSettingsToLocalStorage();
+            scheduleRender();
+        }
+
+        function clearAllSheetHighlights(suffix = '') {
+            if (suffix === '') {
+                Object.keys(cellHighlights).forEach(k => {
+                    if (!k.includes('_s_')) delete cellHighlights[k];
+                });
+            } else {
+                Object.keys(cellHighlights).forEach(k => {
+                    if (k.endsWith(suffix)) delete cellHighlights[k];
+                });
+            }
+            saveAllSettingsToLocalStorage();
+            scheduleRender();
+        }
+
+        function deleteSheet(panelId, tabItemId) {
+            if (confirm("Apakah Anda yakin ingin menghapus sheet ini dari dashboard?")) {
+                const panel = document.getElementById(panelId);
+                const tabItem = document.getElementById(tabItemId);
+                
+                let isTabActive = false;
+                if (tabItem) {
+                    const button = tabItem.querySelector('button.nav-link');
+                    if (button && button.classList.contains('active')) {
+                        isTabActive = true;
+                    }
+                    tabItem.remove();
+                }
+                if (panel) panel.remove();
+
+                if (isTabActive) {
+                    const firstTab = document.querySelector('#dashboardTabs .nav-link');
+                    if (firstTab) {
+                        const tabInstance = new bootstrap.Tab(firstTab);
+                        tabInstance.show();
+                    }
+                }
+                saveAllSettingsToLocalStorage();
+            }
+        }
+
+        function addFilterRow(containerId, filterStateObject, selectedCol = '', selectedVal = 'ALL') {
+            const container = document.getElementById(containerId);
+            const filterDiv = document.createElement('div');
+            filterDiv.className = 'filter-item d-flex flex-wrap align-items-center gap-2';
+
+            filterDiv.innerHTML = `
+                <div class="d-flex align-items-center gap-1">
+                    <small class="fw-semibold text-secondary">Pilih Kolom:</small>
+                    <select class="form-select form-select-sm filter-col-select" style="min-width: 180px;">
+                        <option value="">-- Pilih Kolom --</option>
+                    </select>
+                </div>
+                <div class="d-flex align-items-center gap-1 flex-grow-1 filter-val-container" style="display:none !important;">
+                    <small class="fw-semibold text-secondary">Nilai:</small>
+                    <select class="form-select form-select-sm filter-val-select" style="min-width: 200px;">
+                        <option value="ALL">-- Semua Data (Tanpa Filter) --</option>
+                    </select>
+                </div>
+                <button class="btn btn-xs btn-outline-danger ms-auto btn-del-filter"><i class="bi bi-trash"></i> Hapus</button>
+            `;
+
+            container.appendChild(filterDiv);
+
+            const colSelect = filterDiv.querySelector('.filter-col-select');
+            const valContainer = filterDiv.querySelector('.filter-val-container');
+            const valSelect = filterDiv.querySelector('.filter-val-select');
+
+            const frag = document.createDocumentFragment();
+            availableHeaders.forEach(h => frag.appendChild(new Option(h, h)));
+            colSelect.appendChild(frag);
+
+            colSelect.addEventListener('change', () => {
+                const colName = colSelect.value;
+                if (!colName) {
+                    valContainer.style.setProperty('display', 'none', 'important');
+                    if (filterDiv.dataset.filterId) delete filterStateObject[filterDiv.dataset.filterId];
+                    saveAllSettingsToLocalStorage();
+                    scheduleRender();
+                    return;
+                }
+
+                const uniqueVals = Array.from(new Set(rawDataStore.map(r => r[colName] !== undefined && r[colName] !== null ? String(r[colName]).trim() : '(Blank)'))).sort();
+                valSelect.innerHTML = '<option value="ALL">-- Semua Data (Tanpa Filter) --</option>';
+                const valFrag = document.createDocumentFragment();
+                uniqueVals.forEach(v => valFrag.appendChild(new Option(v, v)));
+                valSelect.appendChild(valFrag);
+
+                valContainer.style.setProperty('display', 'flex', 'important');
+                applyFilterChange();
+            });
+
+            valSelect.addEventListener('change', applyFilterChange);
+
+            function applyFilterChange() {
+                const col = colSelect.value;
+                const val = valSelect.value;
+
+                if (col && val) {
+                    filterDiv.dataset.filterId = col;
+                    filterStateObject[col] = val;
+                }
+                saveAllSettingsToLocalStorage();
+                scheduleRender();
+            }
+
+            filterDiv.querySelector('.btn-del-filter').addEventListener('click', () => {
+                const col = colSelect.value;
+                if (col) delete filterStateObject[col];
+                filterDiv.remove();
+                saveAllSettingsToLocalStorage();
+                scheduleRender();
+            });
+
+            if (selectedCol) {
+                colSelect.value = selectedCol;
+                colSelect.dispatchEvent(new Event('change'));
+                if (selectedVal) {
+                    valSelect.value = selectedVal;
+                    filterStateObject[selectedCol] = selectedVal;
+                }
+            }
+        }
+
+        function getFilteredData(filterObj) {
+            if (!filterObj || Object.keys(filterObj).length === 0) return rawDataStore;
+
+            return rawDataStore.filter(row => {
+                return Object.entries(filterObj).every(([col, val]) => {
+                    if (val === 'ALL') return true;
+                    const cellVal = row[col] !== undefined && row[col] !== null ? String(row[col]).trim() : '(Blank)';
+                    return cellVal === val;
+                });
+            });
+        }
+
+        function updateRuleDropdowns() {
+            document.querySelectorAll('.rule-col-select').forEach(select => {
+                const currentSelected = select.value;
+                select.innerHTML = '';
+                select.add(new Option('-- Semua Kolom --', 'ALL'));
+                select.add(new Option('Grand Total', 'GrandTotal'));
+
+                const frag = document.createDocumentFragment();
+                currentUniqueColumns.forEach(colName => {
+                    frag.appendChild(new Option(colName, colName));
+                });
+                select.appendChild(frag);
+
+                if (currentSelected && [...select.options].some(o => o.value === currentSelected)) {
+                    select.value = currentSelected;
+                }
+            });
+        }
+
+        function addRuleItem(selectedCol = 'ALL', operator = '>', targetValue = 0, bgColor = '#dcfce7', txtColor = '#166534') {
+            const container = document.getElementById('colorRulesContainer');
+            const ruleDiv = document.createElement('div');
+            ruleDiv.className = 'p-2 bg-light rounded-3 border d-flex flex-wrap align-items-center gap-2 rule-item';
+
+            ruleDiv.innerHTML = `
+                <div class="d-flex align-items-center gap-1">
+                    <small class="fw-semibold text-muted">Kolom:</small>
+                    <select class="form-select form-select-sm rule-col-select" style="min-width: 140px;"></select>
+                </div>
+                <div class="d-flex align-items-center gap-1">
+                    <small class="fw-semibold text-muted">Kondisi Diff (%):</small>
+                    <select class="form-select form-select-sm rule-operator" style="width: 75px;">
+                        <option value=">" ${operator === '>' ? 'selected' : ''}>&gt;</option>
+                        <option value=">=" ${operator === '>=' ? 'selected' : ''}>&gt;=</option>
+                        <option value="<" ${operator === '<' ? 'selected' : ''}>&lt;</option>
+                        <option value="<=" ${operator === '<=' ? 'selected' : ''}>&lt;=</option>
+                        <option value="=" ${operator === '=' ? 'selected' : ''}>=</option>
+                    </select>
+                    <input type="number" class="form-control form-control-sm rule-target-val" value="${targetValue}" style="width: 75px;" placeholder="0">
+                </div>
+                <div class="d-flex align-items-center gap-1 ms-2">
+                    <small class="small">Bg Warna:</small>
+                    <input type="color" class="form-control form-control-color form-control-sm rule-bg-color" value="${bgColor}">
+                    <small class="small ms-1">Teks Warna:</small>
+                    <input type="color" class="form-control form-control-color form-control-sm rule-txt-color" value="${txtColor}">
+                </div>
+                <button class="btn btn-xs btn-outline-danger ms-auto btn-del-rule"><i class="bi bi-trash"></i> Hapus</button>
+            `;
+
+            container.appendChild(ruleDiv);
+            updateRuleDropdowns();
+
+            const selectEl = ruleDiv.querySelector('.rule-col-select');
+            if (selectedCol) selectEl.value = selectedCol;
+
+            ruleDiv.querySelectorAll('input, select').forEach(el => {
+                el.addEventListener('change', () => {
+                    saveAllSettingsToLocalStorage();
+                    scheduleRender();
+                });
+            });
+
+            ruleDiv.querySelector('.btn-del-rule').addEventListener('click', () => {
+                ruleDiv.remove();
+                saveAllSettingsToLocalStorage();
+                scheduleRender();
+            });
+        }
+
+        function setTableSize(size, shouldSave = true) {
+            currentTableSize = size;
+            const tables = document.querySelectorAll('.pivot-table');
+            tables.forEach(table => {
+                table.classList.remove('table-size-sm', 'table-size-md', 'table-size-lg');
+                table.classList.add(`table-size-${size}`);
+            });
+
+            document.getElementById('btnSizeSm').classList.toggle('active', size === 'sm');
+            document.getElementById('btnSizeMd').classList.toggle('active', size === 'md');
+            document.getElementById('btnSizeLg').classList.toggle('active', size === 'lg');
+
+            if (shouldSave) saveAllSettingsToLocalStorage();
+        }
+
+        function extractAllHeaders(dataJson) {
+            if (!dataJson || !dataJson.length) return [];
+            
+            const headerSet = new Set();
+            const sampleSize = Math.min(5, dataJson.length);
+            for (let i = 0; i < sampleSize; i++) {
+                Object.keys(dataJson[i]).forEach(key => {
+                    if (key !== '_FILE_INDEX' && key !== '_ORIGIN_LABEL' && key !== '_ORIGIN_FILE' && !key.startsWith('__EMPTY')) {
+                        headerSet.add(key);
+                    }
+                });
+            }
+            return Array.from(headerSet);
+        }
+
+        function buildKeyIndex(headers) {
+            cachedMguKey = headers.find(k => k.trim().toLowerCase() === 'final status mgu sk') 
+                        || headers.find(k => k.toLowerCase().includes('mgu')) || '';
+            cachedAfKey = headers.find(k => k.toUpperCase().includes('AF')) || '';
+            cachedBrandNexKey = headers.find(k => k.trim().toLowerCase() === 'final brand nex mobi 88')
+                             || headers.find(k => k.toLowerCase().includes('brand nex mobi 88'))
+                             || headers.find(k => k.toLowerCase().includes('nex mobi 88'))
+                             || headers.find(k => k.toLowerCase().includes('brand')) || '';
+        }
+
+        function formatDateLabel(yyyy, mm, dd) {
+            return `${dd}/${mm}/${yyyy}`;
+        }
+
+        async function loadDataByDates() {
+            showLoading("Memuat data tanggal...");
+            setTimeout(async () => {
+                const datesToFetch = [];
+                const date1 = document.getElementById('datePicker1').value;
+                if (date1) {
+                    const [y, m, d] = date1.split('-');
+                    datesToFetch.push({ date: date1, index: 1, label: formatDateLabel(y, m, d) });
+                }
+
+                const enable2 = document.getElementById('enableDate2').checked;
+                const date2 = document.getElementById('datePicker2').value;
+                if (enable2 && date2) {
+                    const [y, m, d] = date2.split('-');
+                    datesToFetch.push({ date: date2, index: 2, label: formatDateLabel(y, m, d) });
+                }
+
+                updateStatusBadge(`Memuat ${datesToFetch.length} file...`, 'warning');
+
+                let combinedData = [];
+                loadedFileNames = [];
+
+                for (let item of datesToFetch) {
+                    const [yyyy, mm, dd] = item.date.split('-');
+                    const filename = `Output Data_${dd}${mm}${yyyy}.xlsx`;
+
+                    try {
+                        const response = await fetch(`./${filename}`);
+                        if (!response.ok) throw new Error(`File ${filename} tidak ditemukan`);
+                        
+                        const arrayBuffer = await response.arrayBuffer();
+                        const workbook = XLSX.read(new Uint8Array(arrayBuffer), { type: 'array' });
+                        const sheet = workbook.Sheets[workbook.SheetNames[0]];
+                        const json = XLSX.utils.sheet_to_json(sheet, { defval: "" });
+
+                        json.forEach(row => {
+                            row['_FILE_INDEX'] = item.index;
+                            row['_ORIGIN_LABEL'] = item.label;
+                            row['_ORIGIN_FILE'] = filename;
+                        });
+                        
+                        combinedData = combinedData.concat(json);
+                        loadedFileNames.push({ index: item.index, label: item.label, filename: filename });
+                    } catch (err) {
+                        console.warn(err.message);
+                    }
+                }
+
+                if (combinedData.length > 0) {
+                    rawDataStore = combinedData;
+                    availableHeaders = extractAllHeaders(combinedData);
+                    buildKeyIndex(availableHeaders);
+                    initDefaultLayers(availableHeaders);
+                    renderDashboard();
+                    updateStatusBadge(`Berhasil memuat ${loadedFileNames.length} file`, 'success');
+                    document.getElementById('dashboardContent').style.display = 'block';
+                } else {
+                    updateStatusBadge(`Gagal memuat file`, 'danger');
+                    document.getElementById('dashboardContent').style.display = 'none';
+                    alert("File Excel untuk tanggal yang dipilih tidak ditemukan!");
+                }
+                hideLoading();
+            }, 100);
+        }
+
+        document.getElementById('manualFile').addEventListener('change', async (e) => {
+            const files = Array.from(e.target.files);
+            if (files.length > 2) {
+                alert("⚠️ Maksimal hanya dapat memilih 2 file!");
+                e.target.value = "";
+                return;
+            }
+            if (files.length === 0) return;
+
+            showLoading("Membaca file yang diunggah...");
+            setTimeout(async () => {
+                let combinedData = [];
+                loadedFileNames = [];
+
+                for (let idx = 0; idx < files.length; idx++) {
+                    const file = files[idx];
+                    const fileIndex = idx + 1;
+                    const fileLabel = file.name.replace('.xlsx','').replace('.xls','');
+                    
+                    try {
+                        const buffer = await file.arrayBuffer();
+                        const workbook = XLSX.read(new Uint8Array(buffer), { type: 'array' });
+                        const sheet = workbook.Sheets[workbook.SheetNames[0]];
+                        const json = XLSX.utils.sheet_to_json(sheet, { defval: "" });
+
+                        json.forEach(row => {
+                            row['_FILE_INDEX'] = fileIndex;
+                            row['_ORIGIN_LABEL'] = fileLabel;
+                            row['_ORIGIN_FILE'] = file.name;
+                        });
+                        
+                        combinedData = combinedData.concat(json);
+                        loadedFileNames.push({ index: fileIndex, label: fileLabel, filename: file.name });
+                    } catch (err) {
+                        console.error("Gagal membaca file:", file.name);
+                    }
+                }
+
+                if (combinedData.length > 0) {
+                    rawDataStore = combinedData;
+                    availableHeaders = extractAllHeaders(combinedData);
+                    buildKeyIndex(availableHeaders);
+                    initDefaultLayers(availableHeaders);
+                    renderDashboard();
+                    updateStatusBadge(`Berhasil memuat ${loadedFileNames.length} file`, 'success');
+                    document.getElementById('dashboardContent').style.display = 'block';
+                }
+                hideLoading();
+            }, 100);
+        });
+
+        function updateStatusBadge(text, type) {
+            const badge = document.getElementById('statusBadge');
+            badge.className = `badge bg-${type} fs-6 px-3 py-2 rounded-pill shadow-sm`;
+            badge.innerText = text;
+        }
+
+        function initDefaultLayers(headers) {
+            document.getElementById('rowContainer').innerHTML = '';
+            document.getElementById('colContainer').innerHTML = '';
+            document.getElementById('rowContainerSheet2').innerHTML = '';
+            document.getElementById('colContainerSheet2').innerHTML = '';
+            document.getElementById('filterContainer').innerHTML = '';
+            document.getElementById('filterSheet2Container').innerHTML = '';
+            document.getElementById('colorRulesContainer').innerHTML = '';
+            activeFilters = {};
+            activeSheet2Filters = {};
+            activeSheetFiltersMap = {};
+
+            const saved = loadSettingsFromLocalStorage();
+
+            if (saved && saved.kpiOrder && saved.kpiOrder.length) {
+                const kpiContainer = document.getElementById('draggableKpiContainer');
+                saved.kpiOrder.forEach(dataId => {
+                    const cardEl = kpiContainer.querySelector(`[data-id="${dataId}"]`);
+                    if (cardEl) kpiContainer.appendChild(cardEl);
+                });
+            }
+
+            if (saved && saved.valType) document.getElementById('valSelect').value = saved.valType;
+            if (saved && saved.displayMode) document.getElementById('displayModeSelect').value = saved.displayMode;
+
+            if (saved && saved.rows && saved.rows.length) {
+                saved.rows.forEach(r => addLayerSelect('rowContainer', 'row', headers, r));
+            } else {
+                const defaultRow = headers.find(k => k.toLowerCase().includes('area') || k.toLowerCase().includes('branch')) || headers[0];
+                addLayerSelect('rowContainer', 'row', headers, defaultRow);
+            }
+
+            if (saved && saved.cols && saved.cols.length) {
+                saved.cols.forEach(c => addLayerSelect('colContainer', 'col', headers, c));
+            } else {
+                const defaultCol = headers.find(k => k.toLowerCase().includes('final status') || k.toLowerCase().includes('mgu')) || headers[1] || headers[0];
+                addLayerSelect('colContainer', 'col', headers, defaultCol);
+            }
+
+            if (saved && saved.sheet2Rows && saved.sheet2Rows.length) {
+                saved.sheet2Rows.forEach(r => addLayerSelect('rowContainerSheet2', 'row-s2', headers, r));
+            } else {
+                const defaultRowS2 = headers.find(k => k.toLowerCase().includes('area') || k.toLowerCase().includes('branch')) || headers[0];
+                addLayerSelect('rowContainerSheet2', 'row-s2', headers, defaultRowS2);
+            }
+
+            if (saved && saved.sheet2Cols && saved.sheet2Cols.length) {
+                saved.sheet2Cols.forEach(c => addLayerSelect('colContainerSheet2', 'col-s2', headers, c));
+            }
+
+            if (saved && saved.filters && saved.filters.length) {
+                saved.filters.forEach(f => addFilterRow('filterContainer', activeFilters, f.col, f.val));
+            }
+
+            if (saved && saved.sheet2Filters && saved.sheet2Filters.length) {
+                saved.sheet2Filters.forEach(f => addFilterRow('filterSheet2Container', activeSheet2Filters, f.col, f.val));
+            }
+
+            if (saved && saved.tableRules && saved.tableRules.length) {
+                saved.tableRules.forEach(r => addRuleItem(r.col, r.op, r.val, r.bg, r.txt));
+            }
+        }
+
+        function addLayerSelect(containerId, type, headers, selectedValue = null) {
+            const container = document.getElementById(containerId);
+            if (!container) return;
+
+            const layerCount = container.children.length + 1;
+
+            const div = document.createElement('div');
+            div.className = 'd-flex align-items-center gap-2';
+
+            const span = document.createElement('span');
+            span.className = 'badge bg-secondary';
+            span.innerText = `Lapis ${layerCount}`;
+
+            const select = document.createElement('select');
+            const isCol = type.includes('col');
+            select.className = `form-select form-select-sm layer-select-${type} border-${isCol ? 'success' : 'primary'}`;
+            
+            const frag = document.createDocumentFragment();
+            headers.forEach(h => frag.appendChild(new Option(h, h)));
+            select.appendChild(frag);
+
+            if (selectedValue && headers.includes(selectedValue)) select.value = selectedValue;
+
+            select.addEventListener('change', () => {
+                saveAllSettingsToLocalStorage();
+                scheduleRender();
+            });
+
+            const btnDelete = document.createElement('button');
+            btnDelete.className = 'btn btn-xs btn-outline-danger';
+            btnDelete.innerHTML = '✕';
+            btnDelete.onclick = () => {
+                if (type.includes('col') || container.children.length > 1) {
+                    div.remove();
+                    reindexBadges(containerId);
+                    saveAllSettingsToLocalStorage();
+                    scheduleRender();
+                } else {
+                    alert("Minimal harus ada 1 lapis baris!");
+                }
+            };
+
+            div.appendChild(span);
+            div.appendChild(select);
+            div.appendChild(btnDelete);
+            container.appendChild(div);
+
+            scheduleRender();
+        }
+
+        function reindexBadges(containerId) {
+            const container = document.getElementById(containerId);
+            if (!container) return;
+
+            Array.from(container.children).forEach((child, index) => {
+                const badge = child.querySelector('.badge');
+                if (badge) badge.innerText = `Lapis ${index + 1}`;
+            });
+        }
+
+        function renderDashboard() {
+            const filteredDataSheet1 = getFilteredData(activeFilters);
+            const filteredDataSheet2 = getFilteredData(activeSheet2Filters);
+
+            processSummaryKPI(filteredDataSheet1, loadedFileNames);
+            renderDynamicPivot(filteredDataSheet1);
+            
+            // Render Sheet 2 Utama
+            if (document.getElementById('panel-matrix-summary')) {
+                renderMatrixSummarySheet(filteredDataSheet2, 'panel-matrix-summary', '', '.layer-select-row-s2', '.layer-select-col-s2');
+            }
+
+            // Generasi dan Render Dynamic Sheets Berdasarkan Tipe Nex Mobi 88
+            generateDynamicBrandNexSheets(filteredDataSheet2);
+
+            makeTableSortable('pivotTable');
+            makeTableSortable('matrixAppInTable');
+            makeTableSortable('matrixApproveTable');
+            makeTableSortable('matrixAppRateTable');
+            makeTableSortable('matrixInProcessTable');
+        }
+
+        function processSummaryKPI(data, files) {
+            const f1 = files.find(f => f.index === 1);
+            const f2 = files.find(f => f.index === 2);
+
+            const cfPanel = document.getElementById('conditionalFormattingPanel');
+            if (f2) {
+                cfPanel.style.display = 'block';
+                if (document.querySelectorAll('.rule-item').length === 0) {
+                    addRuleItem('ALL', '>', 0, '#dcfce7', '#166534');
+                    addRuleItem('ALL', '<', 0, '#fee2e2', '#991b1b');
+                }
+            } else {
+                cfPanel.style.display = 'none';
+            }
+
+            let kpi = {
+                f1: { app: 0, approve: 0, inprocess: 0, leads: 0, af: 0 },
+                f2: { app: 0, approve: 0, inprocess: 0, leads: 0, af: 0 }
+            };
+
+            for (let i = 0; i < data.length; i++) {
+                const row = data[i];
+                const fIdx = row['_FILE_INDEX'] === 2 ? 'f2' : 'f1';
+                
+                const mguStatus = String(row[cachedMguKey] || '').trim();
+                const afVal = parseFloat(row[cachedAfKey]) || 0;
+
+                kpi[fIdx].app += 1;
+                kpi[fIdx].af += afVal;
+
+                if (mguStatus.includes('01.Approve')) {
+                    kpi[fIdx].approve += 1;
+                } else if (mguStatus.includes('04.In Process')) {
+                    kpi[fIdx].inprocess += 1;
+                } else if (mguStatus.includes('05.Leads')) {
+                    kpi[fIdx].leads += 1;
+                }
+            }
+
+            document.getElementById('fileLoadedInfo').innerHTML = `
+                <span>📁 <strong>File 1 (${f1 ? f1.label : '-'}):</strong> ${f1 ? f1.filename : '-'} ${f2 ? `| <strong>File 2 (${f2.label}):</strong> ${f2.filename}` : ''}</span>
+                <span class="badge bg-light text-primary border fw-semibold">${data.length.toLocaleString('id-ID')} Total Rows</span>
+            `;
+
+            function renderKpiCard(cardId, mainSelector, subSelector, val1, val2, isCurrency = false) {
+                const mainEl = document.querySelector(mainSelector);
+                const subEl = document.querySelector(subSelector);
+                const cfg = kpiConfig[cardId] || defaultKpiConfig[cardId];
+
+                const cardEl = document.getElementById(`kpi-card-${cardId}`);
+                cardEl.style.backgroundColor = cfg.bg;
+                cardEl.style.color = cfg.txt;
+
+                const formatVal = (v) => isCurrency ? "Rp " + (v / 1e9).toFixed(2) + " M" : v.toLocaleString('id-ID');
+
+                if (f2) {
+                    const diffPct = val2 > 0 ? ((val1 - val2) / val2) * 100 : 0;
+                    const diffText = (diffPct >= 0 ? '+' : '') + diffPct.toFixed(1) + '%';
+
+                    let isConditionMet = false;
+                    switch (cfg.op) {
+                        case '>':  isConditionMet = diffPct > cfg.val; break;
+                        case '>=': isConditionMet = diffPct >= cfg.val; break;
+                        case '<':  isConditionMet = diffPct < cfg.val; break;
+                        case '<=': isConditionMet = diffPct <= cfg.val; break;
+                        case '=':  isConditionMet = Math.abs(diffPct - cfg.val) < 0.01; break;
+                    }
+
+                    const badgeStyle = isConditionMet 
+                        ? `background-color: ${cfg.badgeBg}; color: ${cfg.badgeTxt}; font-weight: bold; padding: 2px 6px; border-radius: 4px;`
+                        : `background-color: rgba(0,0,0,0.2); color: inherit; padding: 2px 6px; border-radius: 4px;`;
+
+                    mainEl.innerText = formatVal(val1);
+                    subEl.innerHTML = `
+                        <div class="d-flex justify-content-between border-top border-white-50 pt-1 mt-1" style="font-size: 0.75rem;">
+                            <span>F1: <strong>${formatVal(val1)}</strong></span>
+                            <span>F2: <strong>${formatVal(val2)}</strong></span>
+                        </div>
+                        <div class="text-end mt-1" style="font-size: 0.8rem;">
+                            Selisih: <span style="${badgeStyle}">${diffText}</span>
+                        </div>
+                    `;
+                } else {
+                    mainEl.innerText = formatVal(val1);
+                    subEl.innerHTML = `<span class="opacity-75">Tanggal: ${f1 ? f1.label : '-'}</span>`;
+                }
+            }
+
+            renderKpiCard(1, '.id-total-app', '.id-sub-app', kpi.f1.app, kpi.f2.app, false);
+            renderKpiCard(2, '.id-total-approve', '.id-sub-approve', kpi.f1.approve, kpi.f2.approve, false);
+            renderKpiCard(3, '.id-total-inprocess', '.id-sub-inprocess', kpi.f1.inprocess, kpi.f2.inprocess, false);
+            renderKpiCard(4, '.id-total-leads', '.id-sub-leads', kpi.f1.leads, kpi.f2.leads, false);
+            renderKpiCard(5, '.id-total-af', '.id-sub-af', kpi.f1.af, kpi.f2.af, true);
+        }
+
+        function calcPctValue(val, mode, grandTotal, rowTotal, colTotal) {
+            if (mode === 'PCT_GRAND') return grandTotal > 0 ? (val / grandTotal) * 100 : 0;
+            if (mode === 'PCT_ROW')   return rowTotal > 0 ? (val / rowTotal) * 100 : 0;
+            if (mode === 'PCT_COL')   return colTotal > 0 ? (val / colTotal) * 100 : 0;
+            return val;
+        }
+
+        function formatCell(val, mode, valType, grandTotal, rowTotal, colTotal, className = '') {
+            const td = document.createElement('td');
+            if (className) td.className = className;
+
+            if (mode.startsWith('PCT_')) {
+                const pct = calcPctValue(val, mode, grandTotal, rowTotal, colTotal);
+                td.innerText = pct.toFixed(1) + '%';
+            } else {
+                if (valType === 'SUM_AF') {
+                    td.innerText = val.toFixed(2);
+                } else {
+                    td.innerText = val.toLocaleString('id-ID');
+                }
+            }
+            return td;
+        }
+
+        function createDiffPctCell(valF1, valF2, columnName = '', className = '', displayMode = 'VALUE', grandF1 = 0, grandF2 = 0, rowF1 = 0, rowF2 = 0, colF1 = 0, colF2 = 0) {
+            const td = document.createElement('td');
+            if (className) td.className = className;
+
+            let diffPct = 0;
+
+            if (displayMode.startsWith('PCT_')) {
+                const pct1 = calcPctValue(valF1, displayMode, grandF1, rowF1, colF1);
+                const pct2 = calcPctValue(valF2, displayMode, grandF2, rowF2, colF2);
+                diffPct = pct1 - pct2;
+            } else {
+                const diff = valF1 - valF2;
+                diffPct = valF2 > 0 ? (diff / valF2) * 100 : (valF1 > 0 ? 100 : 0);
+            }
+
+            if (valF1 === 0 && valF2 === 0) {
+                td.innerText = '0.0%';
+            } else {
+                td.innerText = (diffPct > 0 ? '+' : '') + diffPct.toFixed(1) + '%';
+            }
+
+            const ruleItems = document.querySelectorAll('.rule-item');
+            ruleItems.forEach(item => {
+                const selectedCol = item.querySelector('.rule-col-select').value;
+                const operator = item.querySelector('.rule-operator').value;
+                const targetVal = parseFloat(item.querySelector('.rule-target-val').value) || 0;
+                const bgColor = item.querySelector('.rule-bg-color').value;
+                const txtColor = item.querySelector('.rule-txt-color').value;
+
+                const isColumnMatch = (selectedCol === 'ALL') || (selectedCol === columnName);
+
+                if (isColumnMatch) {
+                    let isConditionMet = false;
+                    switch (operator) {
+                        case '>':  isConditionMet = diffPct > targetVal; break;
+                        case '>=': isConditionMet = diffPct >= targetVal; break;
+                        case '<':  isConditionMet = diffPct < targetVal; break;
+                        case '<=': isConditionMet = diffPct <= targetVal; break;
+                        case '=':  isConditionMet = Math.abs(diffPct - targetVal) < 0.01; break;
+                    }
+
+                    if (isConditionMet) {
+                        td.style.backgroundColor = bgColor;
+                        td.style.color = txtColor;
+                        td.style.fontWeight = 'bold';
+                    }
+                }
+            });
+
+            return td;
+        }
+
+        function renderDynamicPivot(filteredData) {
+            if (!filteredData.length) {
+                document.getElementById('pivotHeader').innerHTML = '';
+                document.getElementById('pivotBody').innerHTML = '<tr><td colspan="100%" class="text-center p-4 text-muted">Tidak ada data yang sesuai dengan filter.</td></tr>';
+                document.getElementById('pivotFooter').innerHTML = '';
+                return;
+            }
+
+            const rowKeys = Array.from(document.querySelectorAll('.layer-select-row')).map(s => s.value);
+            const colKeys = Array.from(document.querySelectorAll('.layer-select-col')).map(s => s.value);
+            const valType = document.getElementById('valSelect').value;
+            const displayMode = document.getElementById('displayModeSelect').value;
+
+            const isCompareMode = loadedFileNames.some(f => f.index === 2);
+            const f1Item = loadedFileNames.find(f => f.index === 1);
+            const f2Item = loadedFileNames.find(f => f.index === 2);
+
+            const file1Label = f1Item ? f1Item.label : 'File 1';
+            const file2Label = f2Item ? f2Item.label : 'File 2';
+
+            const matrix = {};
+            const colTree = {};
+
+            for (let i = 0; i < filteredData.length; i++) {
+                const row = filteredData[i];
+                const fileIdx = row['_FILE_INDEX'] || 1;
+                
+                const rPath = rowKeys.map(k => (row[k] !== undefined && row[k] !== null && String(row[k]).trim() !== '' ? String(row[k]) : '(Blank)'));
+                const cPath = colKeys.map(k => (row[k] !== undefined && row[k] !== null && String(row[k]).trim() !== '' ? String(row[k]) : '(Blank)'));
+
+                const rStr = rPath.join('||');
+                const cStr = cPath.join('||');
+
+                let currCol = colTree;
+                for (let j = 0; j < cPath.length; j++) {
+                    const cVal = cPath[j];
+                    if (!currCol[cVal]) currCol[cVal] = (j === cPath.length - 1) ? null : {};
+                    if (j < cPath.length - 1) currCol = currCol[cVal];
+                }
+
+                if (!matrix[rStr]) matrix[rStr] = {};
+                if (!matrix[rStr][cStr]) matrix[rStr][cStr] = { f1Count: 0, f1AF: 0, f2Count: 0, f2AF: 0 };
+
+                const afVal = parseFloat(row[cachedAfKey]) || 0;
+                if (fileIdx === 1) {
+                    matrix[rStr][cStr].f1Count += 1;
+                    matrix[rStr][cStr].f1AF += afVal;
+                } else {
+                    matrix[rStr][cStr].f2Count += 1;
+                    matrix[rStr][cStr].f2AF += afVal;
+                }
+            }
+
+            const leafColumns = [];
+            function buildLeafColumns(node, currentPath = []) {
+                if (node === null) {
+                    leafColumns.push(currentPath);
+                    return;
+                }
+                Object.keys(node).sort().forEach(key => {
+                    buildLeafColumns(node[key], [...currentPath, key]);
+                });
+            }
+            buildLeafColumns(colTree);
+
+            const uniqueColsSet = new Set();
+            leafColumns.forEach(path => {
+                const colName = path[path.length - 1];
+                if (colName) uniqueColsSet.add(colName);
+            });
+            currentUniqueColumns = Array.from(uniqueColsSet);
+            updateRuleDropdowns();
+
+            const sortedRowPaths = Object.keys(matrix).map(k => k.split('||')).sort((a, b) => a.join().localeCompare(b.join()));
+
+            const rowTotalsF1 = {};
+            const rowTotalsF2 = {};
+            const colTotalsF1 = Array(leafColumns.length).fill(0);
+            const colTotalsF2 = Array(leafColumns.length).fill(0);
+            let grandF1Total = 0;
+            let grandF2Total = 0;
+
+            sortedRowPaths.forEach(rPath => {
+                const rStr = rPath.join('||');
+                rowTotalsF1[rStr] = 0;
+                rowTotalsF2[rStr] = 0;
+
+                leafColumns.forEach((cPath, cIdx) => {
+                    const cStr = cPath.join('||');
+                    const cellData = matrix[rStr] && matrix[rStr][cStr] ? matrix[rStr][cStr] : { f1Count: 0, f1AF: 0, f2Count: 0, f2AF: 0 };
+                    const valF1 = valType === 'COUNT' ? cellData.f1Count : (cellData.f1AF / 1e9);
+                    const valF2 = valType === 'COUNT' ? cellData.f2Count : (cellData.f2AF / 1e9);
+
+                    rowTotalsF1[rStr] += valF1;
+                    rowTotalsF2[rStr] += valF2;
+
+                    colTotalsF1[cIdx] += valF1;
+                    colTotalsF2[cIdx] += valF2;
+
+                    grandF1Total += valF1;
+                    grandF2Total += valF2;
+                });
+            });
+
+            const thead = document.getElementById('pivotHeader');
+            thead.innerHTML = '';
+            const headerFrag = document.createDocumentFragment();
+            const colSubCols = isCompareMode ? 3 : 1;
+
+            for (let cLapis = 0; cLapis < colKeys.length; cLapis++) {
+                const tr = document.createElement('tr');
+
+                if (cLapis === 0) {
+                    const thCorner = document.createElement('th');
+                    thCorner.colSpan = rowKeys.length;
+                    thCorner.rowSpan = colKeys.length + (isCompareMode ? 1 : 0);
+                    thCorner.innerText = `${rowKeys.join(' > ')} \\ ${colKeys.join(' > ')}`;
+                    tr.appendChild(thCorner);
+                }
+
+                let colIndex = 0;
+                while (colIndex < leafColumns.length) {
+                    const currentVal = leafColumns[colIndex][cLapis];
+                    let span = 1;
+
+                    while (
+                        colIndex + span < leafColumns.length &&
+                        leafColumns[colIndex + span][cLapis] === currentVal &&
+                        leafColumns[colIndex + span].slice(0, cLapis).join() === leafColumns[colIndex].slice(0, cLapis).join()
+                    ) {
+                        span++;
+                    }
+
+                    const th = document.createElement('th');
+                    th.colSpan = span * colSubCols;
+                    th.innerText = currentVal;
+                    tr.appendChild(th);
+
+                    colIndex += span;
+                }
+
+                if (cLapis === 0) {
+                    const thTotal = document.createElement('th');
+                    thTotal.colSpan = colSubCols;
+                    thTotal.rowSpan = colKeys.length;
+                    thTotal.className = "bg-primary text-white";
+                    thTotal.innerText = "Grand Total";
+                    tr.appendChild(thTotal);
+                }
+
+                headerFrag.appendChild(tr);
+            }
+
+            if (isCompareMode) {
+                const trSub = document.createElement('tr');
+                trSub.className = 'bg-light text-dark fw-bold border-bottom';
+
+                leafColumns.forEach(() => {
+                    trSub.innerHTML += `<th class="bg-file1" title="${file1Label}">${file1Label}</th>`;
+                    trSub.innerHTML += `<th class="bg-file2" title="${file2Label}">${file2Label}</th>`;
+                    trSub.innerHTML += `<th class="bg-dark text-white">Diff (%)</th>`;
+                });
+
+                trSub.innerHTML += `<th class="bg-file1">${file1Label}</th>`;
+                trSub.innerHTML += `<th class="bg-file2">${file2Label}</th>`;
+                trSub.innerHTML += `<th class="bg-dark text-white">Diff (%)</th>`;
+
+                headerFrag.appendChild(trSub);
+            }
+            thead.appendChild(headerFrag);
+
+            const tbody = document.getElementById('pivotBody');
+            tbody.innerHTML = '';
+            const bodyFrag = document.createDocumentFragment();
+
+            sortedRowPaths.forEach((rPath, rIdx) => {
+                const tr = document.createElement('tr');
+                const rStr = rPath.join('||');
+
+                rPath.forEach((rVal, depth) => {
+                    if (
+                        rIdx > 0 &&
+                        sortedRowPaths[rIdx - 1][depth] === rVal &&
+                        sortedRowPaths[rIdx - 1].slice(0, depth).join() === rPath.slice(0, depth).join()
+                    ) {
+                        // Skip Merge
+                    } else {
+                        let span = 1;
+                        while (
+                            rIdx + span < sortedRowPaths.length &&
+                            sortedRowPaths[rIdx + span][depth] === rVal &&
+                            sortedRowPaths[rIdx + span].slice(0, depth).join() === rPath.slice(0, depth).join()
+                        ) {
+                            span++;
+                        }
+                        const td = document.createElement('td');
+                        td.rowSpan = span;
+                        td.className = 'row-header';
+                        td.innerText = rVal;
+                        tr.appendChild(td);
+                    }
+                });
+
+                leafColumns.forEach((cPath, cIdx) => {
+                    const cStr = cPath.join('||');
+                    const cellData = matrix[rStr] && matrix[rStr][cStr] ? matrix[rStr][cStr] : { f1Count: 0, f1AF: 0, f2Count: 0, f2AF: 0 };
+                    
+                    const valF1 = valType === 'COUNT' ? cellData.f1Count : (cellData.f1AF / 1e9);
+                    const valF2 = valType === 'COUNT' ? cellData.f2Count : (cellData.f2AF / 1e9);
+
+                    const lastColName = cPath[cPath.length - 1] || '';
+
+                    if (isCompareMode) {
+                        tr.appendChild(formatCell(valF1, displayMode, valType, grandF1Total, rowTotalsF1[rStr], colTotalsF1[cIdx], 'bg-file1'));
+                        tr.appendChild(formatCell(valF2, displayMode, valType, grandF2Total, rowTotalsF2[rStr], colTotalsF2[cIdx], 'bg-file2'));
+                        tr.appendChild(createDiffPctCell(
+                            valF1, valF2, lastColName, '', displayMode, 
+                            grandF1Total, grandF2Total, 
+                            rowTotalsF1[rStr], rowTotalsF2[rStr], 
+                            colTotalsF1[cIdx], colTotalsF2[cIdx]
+                        ));
+                    } else {
+                        tr.appendChild(formatCell(valF1, displayMode, valType, grandF1Total, rowTotalsF1[rStr], colTotalsF1[cIdx]));
+                    }
+                });
+
+                const rowF1 = rowTotalsF1[rStr];
+                const rowF2 = rowTotalsF2[rStr];
+                if (isCompareMode) {
+                    tr.appendChild(formatCell(rowF1, displayMode, valType, grandF1Total, rowF1, grandF1Total, 'fw-bold bg-file1'));
+                    tr.appendChild(formatCell(rowF2, displayMode, valType, grandF2Total, rowF2, grandF2Total, 'fw-bold bg-file2'));
+                    tr.appendChild(createDiffPctCell(
+                        rowF1, rowF2, 'GrandTotal', 'fw-bold', displayMode, 
+                        grandF1Total, grandF2Total, 
+                        rowF1, rowF2, 
+                        grandF1Total, grandF2Total
+                    ));
+                } else {
+                    tr.appendChild(formatCell(rowF1, displayMode, valType, grandF1Total, rowF1, grandF1Total, 'fw-bold table-primary'));
+                }
+
+                bodyFrag.appendChild(tr);
+            });
+            tbody.appendChild(bodyFrag);
+
+            const tfoot = document.getElementById('pivotFooter');
+            tfoot.innerHTML = '';
+            const trFoot = document.createElement('tr');
+
+            const tdFootLabel = document.createElement('td');
+            tdFootLabel.colSpan = rowKeys.length;
+            tdFootLabel.className = 'fw-bold text-start';
+            tdFootLabel.innerText = 'Grand Total';
+            trFoot.appendChild(tdFootLabel);
+
+            colTotalsF1.forEach((valF1, idx) => {
+                const valF2 = colTotalsF2[idx];
+                const lastColName = leafColumns[idx][leafColumns[idx].length - 1] || '';
+
+                if (isCompareMode) {
+                    trFoot.appendChild(formatCell(valF1, displayMode, valType, grandF1Total, grandF1Total, valF1, 'fw-bold bg-file1'));
+                    trFoot.appendChild(formatCell(valF2, displayMode, valType, grandF2Total, grandF2Total, valF2, 'fw-bold bg-file2'));
+                    trFoot.appendChild(createDiffPctCell(
+                        valF1, valF2, lastColName, 'fw-bold', displayMode, 
+                        grandF1Total, grandF2Total, 
+                        grandF1Total, grandF2Total, 
+                        valF1, valF2
+                    ));
+                } else {
+                    trFoot.appendChild(formatCell(valF1, displayMode, valType, grandF1Total, grandF1Total, valF1, 'fw-bold'));
+                }
+            });
+
+            if (isCompareMode) {
+                trFoot.appendChild(formatCell(grandF1Total, displayMode, valType, grandF1Total, grandF1Total, grandF1Total, 'bg-primary text-white fw-bold'));
+                trFoot.appendChild(formatCell(grandF2Total, displayMode, valType, grandF2Total, grandF2Total, grandF2Total, 'bg-warning text-dark fw-bold'));
+                trFoot.appendChild(createDiffPctCell(
+                    grandF1Total, grandF2Total, 'GrandTotal', 'bg-dark text-white fw-bold', displayMode, 
+                    grandF1Total, grandF2Total, 
+                    grandF1Total, grandF2Total, 
+                    grandF1Total, grandF2Total
+                ));
+            } else {
+                trFoot.appendChild(formatCell(grandF1Total, displayMode, valType, grandF1Total, grandF1Total, grandF1Total, 'bg-primary text-white fw-bold'));
+            }
+
+            tfoot.appendChild(trFoot);
+
+            document.getElementById('pivotSummaryText').innerText = `${sortedRowPaths.length} Baris × ${leafColumns.length} Kolom | Mode: ${displayMode}`;
+        }
+
+        /* RENDERING SHEET MATRIX SUMMARY BISA DIEDIT UNTUK SETIAP SHEET METRIK */
+        function renderMatrixSummarySheet(data, targetPanelId = 'panel-matrix-summary', suffix = '', rowSelectSelector = '.layer-select-row-s2', colSelectSelector = '.layer-select-col-s2') {
+            const rowKeys = Array.from(document.querySelectorAll(rowSelectSelector)).map(s => s.value);
+            const colKeys = Array.from(document.querySelectorAll(colSelectSelector)).map(s => s.value);
+
+            if (!rowKeys.length) return;
+
+            const sheet2Data = data.filter(r => (r['_FILE_INDEX'] || 1) === 1);
+
+            const matrix = {};
+            const colTree = {};
+            const masterRowPathsSet = new Set();
+
+            sheet2Data.forEach(r => {
+                const rPath = rowKeys.map(k => (r[k] !== undefined && r[k] !== null && String(r[k]).trim() !== '' ? String(r[k]) : '(Blank)'));
+                const cPath = colKeys.length > 0 
+                    ? colKeys.map(k => (r[k] !== undefined && r[k] !== null && String(r[k]).trim() !== '' ? String(r[k]) : '(Blank)'))
+                    : ['VALUE'];
+
+                const rStr = rPath.join('||');
+                const cStr = cPath.join('||');
+
+                masterRowPathsSet.add(rStr);
+
+                let currCol = colTree;
+                for (let j = 0; j < cPath.length; j++) {
+                    const cVal = cPath[j];
+                    if (!currCol[cVal]) currCol[cVal] = (j === cPath.length - 1) ? null : {};
+                    if (j < cPath.length - 1) currCol = currCol[cVal];
+                }
+
+                if (!matrix[rStr]) matrix[rStr] = {};
+                if (!matrix[rStr][cStr]) {
+                    matrix[rStr][cStr] = { appIn: 0, approve: 0, inProcess: 0 };
+                }
+
+                const mguStatus = String(r[cachedMguKey] || '').trim();
+                matrix[rStr][cStr].appIn += 1;
+
+                if (mguStatus.includes('01.Approve')) {
+                    matrix[rStr][cStr].approve += 1;
+                } else if (mguStatus.includes('04.In Process')) {
+                    matrix[rStr][cStr].inProcess += 1;
+                }
+            });
+
+            const leafColumns = [];
+            function buildLeafColumns(node, currentPath = []) {
+                if (node === null) {
+                    leafColumns.push(currentPath);
+                    return;
+                }
+                Object.keys(node).sort().forEach(key => {
+                    buildLeafColumns(node[key], [...currentPath, key]);
+                });
+            }
+            buildLeafColumns(colTree);
+
+            const masterSortedRowPaths = Array.from(masterRowPathsSet).map(k => k.split('||')).sort((a, b) => a.join().localeCompare(b.join()));
+
+            function buildSingleMatrixTable(tableId, metricType) {
+                const table = document.getElementById(tableId);
+                if (!table) return;
+
+                const thead = table.querySelector('thead');
+                const tbody = table.querySelector('tbody');
+                const tfoot = table.querySelector('tfoot');
+
+                thead.innerHTML = '';
+                tbody.innerHTML = '';
+                tfoot.innerHTML = '';
+
+                const headerFrag = document.createDocumentFragment();
+                const actualColDepth = colKeys.length > 0 ? colKeys.length : 1;
+
+                for (let cLapis = 0; cLapis < actualColDepth; cLapis++) {
+                    const tr = document.createElement('tr');
+
+                    if (cLapis === 0) {
+                        const thCorner = document.createElement('th');
+                        thCorner.colSpan = rowKeys.length;
+                        thCorner.rowSpan = actualColDepth;
+                        thCorner.innerText = colKeys.length > 0 ? `${rowKeys.join(' > ')} \\ ${colKeys.join(' > ')}` : rowKeys.join(' > ');
+                        tr.appendChild(thCorner);
+                    }
+
+                    let colIndex = 0;
+                    while (colIndex < leafColumns.length) {
+                        const currentVal = leafColumns[colIndex][cLapis] || 'VALUE';
+                        let span = 1;
+
+                        while (
+                            colIndex + span < leafColumns.length &&
+                            leafColumns[colIndex + span][cLapis] === currentVal &&
+                            leafColumns[colIndex + span].slice(0, cLapis).join() === leafColumns[colIndex].slice(0, cLapis).join()
+                        ) {
+                            span++;
+                        }
+
+                        const th = document.createElement('th');
+                        th.colSpan = span;
+                        th.innerText = currentVal === 'VALUE' ? 'Total' : currentVal;
+                        tr.appendChild(th);
+
+                        colIndex += span;
+                    }
+
+                    if (cLapis === 0) {
+                        const thTotal = document.createElement('th');
+                        thTotal.rowSpan = actualColDepth;
+                        thTotal.className = 'bg-primary text-white';
+                        thTotal.innerText = 'Grand Total';
+                        tr.appendChild(thTotal);
+                    }
+
+                    headerFrag.appendChild(tr);
+                }
+                thead.appendChild(headerFrag);
+
+                const colTotals = Array(leafColumns.length).fill(0).map(() => ({ val: 0, appIn: 0, app: 0 }));
+                let grandTotalVal = 0, grandTotalAppIn = 0, grandTotalApp = 0;
+
+                masterSortedRowPaths.forEach((rPath, rIdx) => {
+                    const tr = document.createElement('tr');
+                    const rStr = rPath.join('||');
+
+                    rPath.forEach((rVal, depth) => {
+                        if (
+                            rIdx > 0 &&
+                            masterSortedRowPaths[rIdx - 1][depth] === rVal &&
+                            masterSortedRowPaths[rIdx - 1].slice(0, depth).join() === rPath.slice(0, depth).join()
+                        ) {
+                            // Skip Merge
+                        } else {
+                            let span = 1;
+                            while (
+                                rIdx + span < masterSortedRowPaths.length &&
+                                masterSortedRowPaths[rIdx + span][depth] === rVal &&
+                                masterSortedRowPaths[rIdx + span].slice(0, depth).join() === rPath.slice(0, depth).join()
+                            ) {
+                                span++;
+                            }
+                            const td = document.createElement('td');
+                            td.rowSpan = span;
+                            td.className = 'row-header';
+                            td.innerText = rVal;
+                            tr.appendChild(td);
+                        }
+                    });
+
+                    let rowVal = 0, rowAppIn = 0, rowApp = 0;
+
+                    leafColumns.forEach((cPath, cIdx) => {
+                        const cStr = cPath.join('||');
+                        const cell = matrix[rStr] && matrix[rStr][cStr] ? matrix[rStr][cStr] : { appIn: 0, approve: 0, inProcess: 0 };
+
+                        let val = 0;
+                        if (metricType === 'appIn') val = cell.appIn;
+                        else if (metricType === 'approve') val = cell.approve;
+                        else if (metricType === 'inProcess') val = cell.inProcess;
+                        else if (metricType === 'rate') val = cell.appIn > 0 ? (cell.approve / cell.appIn) * 100 : 0;
+
+                        if (metricType !== 'rate') {
+                            rowVal += val;
+                            colTotals[cIdx].val += val;
+                            grandTotalVal += val;
+                        } else {
+                            rowAppIn += cell.appIn;
+                            rowApp += cell.approve;
+
+                            colTotals[cIdx].appIn += cell.appIn;
+                            colTotals[cIdx].app += cell.approve;
+
+                            grandTotalAppIn += cell.appIn;
+                            grandTotalApp += cell.approve;
+                        }
+
+                        const cellId = `${metricType}_${rStr}_${cStr}${suffix}`;
+                        renderMatrixCell(tr, val, metricType, false, false, cellId, targetPanelId);
+                    });
+
+                    let finalRowVal = rowVal;
+                    if (metricType === 'rate') {
+                        finalRowVal = rowAppIn > 0 ? (rowApp / rowAppIn) * 100 : 0;
+                    }
+
+                    const rowCellId = `${metricType}_${rStr}_TOTAL${suffix}`;
+                    renderMatrixCell(tr, finalRowVal, metricType, true, false, rowCellId, targetPanelId);
+                    tbody.appendChild(tr);
+                });
+
+                const trFoot = document.createElement('tr');
+                const tdFootLabel = document.createElement('td');
+                tdFootLabel.colSpan = rowKeys.length;
+                tdFootLabel.className = 'fw-bold text-start';
+                tdFootLabel.innerText = 'Grand Total';
+                trFoot.appendChild(tdFootLabel);
+
+                leafColumns.forEach((cPath, cIdx) => {
+                    let colVal = colTotals[cIdx].val;
+                    if (metricType === 'rate') {
+                        colVal = colTotals[cIdx].appIn > 0 ? (colTotals[cIdx].app / colTotals[cIdx].appIn) * 100 : 0;
+                    }
+                    const cStr = cPath.join('||');
+                    const colCellId = `${metricType}_TOTAL_${cStr}${suffix}`;
+                    renderMatrixCell(trFoot, colVal, metricType, true, false, colCellId, targetPanelId);
+                });
+
+                let finalGrandVal = grandTotalVal;
+                if (metricType === 'rate') {
+                    finalGrandVal = grandTotalAppIn > 0 ? (grandTotalApp / grandTotalAppIn) * 100 : 0;
+                }
+
+                const grandCellId = `${metricType}_GRAND_TOTAL${suffix}`;
+                renderMatrixCell(trFoot, finalGrandVal, metricType, true, true, grandCellId, targetPanelId);
+                tfoot.appendChild(trFoot);
+
+                updateColorSummary(metricType, suffix, targetPanelId);
+            }
+
+            function renderMatrixCell(tr, val, metricType, isBold = false, isGrand = false, cellId = '', panelId = '') {
+                const td = document.createElement('td');
+                td.className = 'clickable-cell ';
+
+                if (cellId && cellHighlights[cellId]) {
+                    td.classList.add(`color-mark-${cellHighlights[cellId]}`);
+                } else if (isGrand) {
+                    td.className += 'bg-primary text-white fw-bold';
+                } else if (isBold) {
+                    td.className += 'fw-bold bg-light';
+                }
+
+                td.dataset.cellId = cellId;
+                td.dataset.value = val;
+                td.dataset.metric = metricType;
+
+                const formatText = (v) => metricType === 'rate' ? v.toFixed(1) + '%' : v.toLocaleString('id-ID');
+                td.innerText = formatText(val);
+
+                td.addEventListener('click', () => {
+                    const activeRadio = document.querySelector(`#${panelId} input[name="activeColorTool${suffix}"]:checked`) || document.querySelector('input[name="activeColorTool"]:checked');
+                    const activeTool = activeRadio ? activeRadio.value : '1';
+                    const cId = td.dataset.cellId;
+
+                    if (activeTool === '0') {
+                        delete cellHighlights[cId];
+                    } else {
+                        cellHighlights[cId] = parseInt(activeTool);
+                    }
+
+                    saveAllSettingsToLocalStorage();
+                    scheduleRender();
+                });
+
+                tr.appendChild(td);
+            }
+
+            function updateColorSummary(metricType, suffixId = '', panelId = '') {
+                let sum = { 1: 0, 2: 0, 3: 0 };
+                let count = { 1: 0, 2: 0, 3: 0 };
+
+                const panel = document.getElementById(panelId);
+                if (!panel) return;
+
+                const cells = panel.querySelectorAll(`td[data-metric="${metricType}"]`);
+                cells.forEach(td => {
+                    const cId = td.dataset.cellId;
+                    const markType = cellHighlights[cId];
+                    if (markType && markType >= 1 && markType <= 3) {
+                        sum[markType] += parseFloat(td.dataset.value) || 0;
+                        count[markType] += 1;
+                    }
+                });
+
+                const summaryContainer = panel.querySelector(`#sum-${metricType}${suffixId}`);
+                if (!summaryContainer) return;
+
+                const formatVal = (v) => metricType === 'rate' ? v.toFixed(1) + '%' : v.toLocaleString('id-ID');
+
+                summaryContainer.innerHTML = `
+                    <span class="fw-bold text-secondary me-2">📊 Summary Highlight Warna:</span>
+                    <span class="badge color-mark-1 border p-2">🟢 GREEN: <strong>${formatVal(sum[1])}</strong> (${count[1]} sel)</span>
+                    <span class="badge color-mark-2 border p-2">🟡 YELLOW: <strong>${formatVal(sum[2])}</strong> (${count[2]} sel)</span>
+                    <span class="badge color-mark-3 border p-2">🔴 RED: <strong>${formatVal(sum[3])}</strong> (${count[3]} sel)</span>
+                `;
+            }
+
+            buildSingleMatrixTable(`matrixAppInTable${suffix}`, 'appIn');
+            buildSingleMatrixTable(`matrixApproveTable${suffix}`, 'approve');
+            buildSingleMatrixTable(`matrixAppRateTable${suffix}`, 'rate');
+            buildSingleMatrixTable(`matrixInProcessTable${suffix}`, 'inProcess');
+        }
+
+        /* FUNCTION BARU: MENGENERATE DYNAMIC SHEETS DARI TIPE BRAND NEX MOBI 88 DENGAN EDITING & DELETION */
+        function generateDynamicBrandNexSheets(filteredDataSheet2) {
+            const tabsContainer = document.getElementById('dashboardTabs');
+            const tabContentContainer = document.getElementById('dashboardTabsContent');
+
+            if (!cachedBrandNexKey) return;
+
+            const savedSettings = loadSettingsFromLocalStorage();
+            const savedConfigs = (savedSettings && savedSettings.dynamicSheetConfigs) ? savedSettings.dynamicSheetConfigs : {};
+
+            const brandTypes = Array.from(new Set(
+                filteredDataSheet2.map(r => r[cachedBrandNexKey] ? String(r[cachedBrandNexKey]).trim() : '')
+            )).filter(b => b !== '' && b !== '(Blank)').sort();
+
+            brandTypes.forEach((brandName, idx) => {
+                const safeSuffix = '_s_' + brandName.replace(/[^a-zA-Z0-9]/g, '_');
+                const panelId = `panel-nex-${safeSuffix}`;
+                const tabItemId = `tab-item-nex-${safeSuffix}`;
+                const tabBtnId = `tab-nex-${safeSuffix}`;
+
+                let existingPanel = document.getElementById(panelId);
+                
+                if (!existingPanel) {
+                    const li = document.createElement('li');
+                    li.className = 'nav-item dynamic-nex-tab d-flex align-items-center';
+                    li.role = 'presentation';
+                    li.id = tabItemId;
+                    li.innerHTML = `
+                        <button class="nav-link" id="${tabBtnId}" data-bs-toggle="tab" data-bs-target="#${panelId}" type="button" role="tab">
+                            <i class="bi bi-layers-fill me-1"></i> ${brandName}
+                        </button>
+                        <button class="btn-close-tab" onclick="deleteSheet('${panelId}', '${tabItemId}')" title="Hapus Sheet ini">&times;</button>
+                    `;
+                    tabsContainer.appendChild(li);
+
+                    const panel = document.createElement('div');
+                    panel.className = 'tab-pane fade dynamic-nex-panel';
+                    panel.id = panelId;
+                    panel.role = 'tabpanel';
+                    panel.dataset.suffix = safeSuffix;
+                    panel.dataset.brand = brandName;
+
+                    panel.innerHTML = `
+                        <div class="card-custom p-3 p-md-4 mb-4">
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <h6 class="fw-bold text-dark mb-0"><i class="bi bi-gear-fill me-1"></i> Pengaturan Baris, Kolom & Pewarnaan Sheet (${brandName})</h6>
+                                <span class="badge bg-primary text-white">🏷️ Filter Otomatis Nex Mobi 88: ${brandName}</span>
+                            </div>
+
+                            <div class="row g-3 mb-3 border-bottom pb-3">
+                                <div class="col-md-6 border-md-end pe-md-3">
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <span class="fw-semibold text-primary small">📌 Hirarki Baris Sheet (${brandName})</span>
+                                        <button class="btn btn-xs btn-outline-primary" id="btnAddRow${safeSuffix}"><i class="bi bi-plus-circle"></i> Tambah Lapis Baris</button>
+                                    </div>
+                                    <div id="rowContainer${safeSuffix}" class="layer-box d-flex flex-column gap-2"></div>
+                                </div>
+
+                                <div class="col-md-6 ps-md-3">
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <span class="fw-semibold text-success small">📊 Hirarki Kolom Sheet (${brandName})</span>
+                                        <button class="btn btn-xs btn-outline-success" id="btnAddCol${safeSuffix}"><i class="bi bi-plus-circle"></i> Tambah Lapis Kolom</button>
+                                    </div>
+                                    <div id="colContainer${safeSuffix}" class="layer-box d-flex flex-column gap-2"></div>
+                                </div>
+                            </div>
+
+                            <div class="bg-light p-3 rounded-3 border mb-3">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="fw-semibold text-dark small"><i class="bi bi-brush-fill text-warning me-1"></i> Tool Pewarnaan Sel Matriks</span>
+                                    <button class="btn btn-xs btn-outline-secondary" onclick="clearAllSheetHighlights('${safeSuffix}')"><i class="bi bi-eraser"></i> Bersihkan Warna Sheet Ini</button>
+                                </div>
+                                
+                                <div class="d-flex flex-wrap align-items-center gap-3">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="radio" name="activeColorTool${safeSuffix}" id="colorNone${safeSuffix}" value="0">
+                                        <label class="form-check-label small fw-semibold" for="colorNone${safeSuffix}">⚪ Normal (Hapus)</label>
+                                    </div>
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="radio" name="activeColorTool${safeSuffix}" id="color1${safeSuffix}" value="1" checked>
+                                        <label class="form-check-label small fw-semibold px-2 py-1 rounded color-mark-1" for="color1${safeSuffix}">🟢 GREEN</label>
+                                    </div>
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="radio" name="activeColorTool${safeSuffix}" id="color2${safeSuffix}" value="2">
+                                        <label class="form-check-label small fw-semibold px-2 py-1 rounded color-mark-2" for="color2${safeSuffix}">🟡 YELLOW</label>
+                                    </div>
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="radio" name="activeColorTool${safeSuffix}" id="color3${safeSuffix}" value="3">
+                                        <label class="form-check-label small fw-semibold px-2 py-1 rounded color-mark-3" for="color3${safeSuffix}">🔴 RED</label>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div>
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="fw-semibold text-dark small"><i class="bi bi-funnel-fill text-success me-1"></i> Filter Data Tambahan (${brandName})</span>
+                                    <button class="btn btn-xs btn-outline-success" id="btnAddFilter${safeSuffix}"><i class="bi bi-plus-circle"></i> Tambah Filter Sheet Ini</button>
+                                </div>
+                                <div id="filterContainer${safeSuffix}" class="d-flex flex-column gap-2"></div>
+                            </div>
+                        </div>
+
+                        <div class="d-flex flex-column gap-4">
+                            <div class="card-custom p-3 p-md-4 border-start border-primary border-4">
+                                <div class="d-flex justify-content-between align-items-center mb-3">
+                                    <h6 class="fw-bold text-primary mb-0"><i class="bi bi-file-earmark-arrow-in me-1"></i> 1. Matrix Aplikasi In (${brandName})</h6>
+                                    <button class="btn btn-sm btn-success fw-semibold shadow-sm" onclick="exportTableToExcel('matrixAppInTable${safeSuffix}', 'Matrix_App_In_${brandName}')"><i class="bi bi-file-earmark-excel me-1"></i> Export Excel</button>
+                                </div>
+                                <div class="table-container">
+                                    <table class="table table-bordered align-middle pivot-table table-size-md" id="matrixAppInTable${safeSuffix}"><thead></thead><tbody></tbody><tfoot class="grand-total"></tfoot></table>
+                                </div>
+                                <div class="bg-light p-2 rounded-3 mt-2 border d-flex flex-wrap align-items-center gap-3 fs-6" id="sum-appIn${safeSuffix}"></div>
+                            </div>
+
+                            <div class="card-custom p-3 p-md-4 border-start border-success border-4">
+                                <div class="d-flex justify-content-between align-items-center mb-3">
+                                    <h6 class="fw-bold text-success mb-0"><i class="bi bi-check-circle-fill me-1"></i> 2. Matrix Aplikasi Approve (${brandName})</h6>
+                                    <button class="btn btn-sm btn-success fw-semibold shadow-sm" onclick="exportTableToExcel('matrixApproveTable${safeSuffix}', 'Matrix_Approve_${brandName}')"><i class="bi bi-file-earmark-excel me-1"></i> Export Excel</button>
+                                </div>
+                                <div class="table-container">
+                                    <table class="table table-bordered align-middle pivot-table table-size-md" id="matrixApproveTable${safeSuffix}"><thead></thead><tbody></tbody><tfoot class="grand-total"></tfoot></table>
+                                </div>
+                                <div class="bg-light p-2 rounded-3 mt-2 border d-flex flex-wrap align-items-center gap-3 fs-6" id="sum-approve${safeSuffix}"></div>
+                            </div>
+
+                            <div class="card-custom p-3 p-md-4 border-start border-warning border-4">
+                                <div class="d-flex justify-content-between align-items-center mb-3">
+                                    <h6 class="fw-bold text-warning mb-0"><i class="bi bi-percent me-1"></i> 3. Matrix Approval Rate (%) (${brandName})</h6>
+                                    <button class="btn btn-sm btn-success fw-semibold shadow-sm" onclick="exportTableToExcel('matrixAppRateTable${safeSuffix}', 'Matrix_Approval_Rate_${brandName}')"><i class="bi bi-file-earmark-excel me-1"></i> Export Excel</button>
+                                </div>
+                                <div class="table-container">
+                                    <table class="table table-bordered align-middle pivot-table table-size-md" id="matrixAppRateTable${safeSuffix}"><thead></thead><tbody></tbody><tfoot class="grand-total"></tfoot></table>
+                                </div>
+                                <div class="bg-light p-2 rounded-3 mt-2 border d-flex flex-wrap align-items-center gap-3 fs-6" id="sum-rate${safeSuffix}"></div>
+                            </div>
+
+                            <div class="card-custom p-3 p-md-4 border-start border-info border-4">
+                                <div class="d-flex justify-content-between align-items-center mb-3">
+                                    <h6 class="fw-bold text-info mb-0"><i class="bi bi-hourglass-split me-1"></i> 4. Matrix Aplikasi In Process (${brandName})</h6>
+                                    <button class="btn btn-sm btn-success fw-semibold shadow-sm" onclick="exportTableToExcel('matrixInProcessTable${safeSuffix}', 'Matrix_In_Process_${brandName}')"><i class="bi bi-file-earmark-excel me-1"></i> Export Excel</button>
+                                </div>
+                                <div class="table-container">
+                                    <table class="table table-bordered align-middle pivot-table table-size-md" id="matrixInProcessTable${safeSuffix}"><thead></thead><tbody></tbody><tfoot class="grand-total"></tfoot></table>
+                                </div>
+                                <div class="bg-light p-2 rounded-3 mt-2 border d-flex flex-wrap align-items-center gap-3 fs-6" id="sum-inProcess${safeSuffix}"></div>
+                            </div>
+                        </div>
+                    `;
+
+                    tabContentContainer.appendChild(panel);
+
+                    activeSheetFiltersMap[safeSuffix] = {};
+
+                    const cfg = savedConfigs[safeSuffix];
+                    if (cfg && cfg.rows && cfg.rows.length) {
+                        cfg.rows.forEach(r => addLayerSelect(`rowContainer${safeSuffix}`, `row-s2${safeSuffix}`, availableHeaders, r));
+                    } else {
+                        const defaultRow = availableHeaders.find(k => k.toLowerCase().includes('area') || k.toLowerCase().includes('branch')) || availableHeaders[0];
+                        addLayerSelect(`rowContainer${safeSuffix}`, `row-s2${safeSuffix}`, availableHeaders, defaultRow);
+                    }
+
+                    if (cfg && cfg.cols && cfg.cols.length) {
+                        cfg.cols.forEach(c => addLayerSelect(`colContainer${safeSuffix}`, `col-s2${safeSuffix}`, availableHeaders, c));
+                    }
+
+                    if (cfg && cfg.filters && cfg.filters.length) {
+                        cfg.filters.forEach(f => addFilterRow(`filterContainer${safeSuffix}`, activeSheetFiltersMap[safeSuffix], f.col, f.val));
+                    }
+
+                    document.getElementById(`btnAddRow${safeSuffix}`).addEventListener('click', () => {
+                        addLayerSelect(`rowContainer${safeSuffix}`, `row-s2${safeSuffix}`, availableHeaders);
+                        saveAllSettingsToLocalStorage();
+                    });
+                    document.getElementById(`btnAddCol${safeSuffix}`).addEventListener('click', () => {
+                        addLayerSelect(`colContainer${safeSuffix}`, `col-s2${safeSuffix}`, availableHeaders);
+                        saveAllSettingsToLocalStorage();
+                    });
+                    document.getElementById(`btnAddFilter${safeSuffix}`).addEventListener('click', () => {
+                        addFilterRow(`filterContainer${safeSuffix}`, activeSheetFiltersMap[safeSuffix]);
+                    });
+                }
+
+                let brandFilteredData = filteredDataSheet2.filter(r => String(r[cachedBrandNexKey] || '').trim() === brandName);
+                if (activeSheetFiltersMap[safeSuffix]) {
+                    brandFilteredData = getFilteredData(activeSheetFiltersMap[safeSuffix]).filter(r => String(r[cachedBrandNexKey] || '').trim() === brandName);
+                }
+
+                renderMatrixSummarySheet(
+                    brandFilteredData, 
+                    panelId, 
+                    safeSuffix, 
+                    `.layer-select-row-s2${safeSuffix}`, 
+                    `.layer-select-col-s2${safeSuffix}`
+                );
+
+                makeTableSortable(`matrixAppInTable${safeSuffix}`);
+                makeTableSortable(`matrixApproveTable${safeSuffix}`);
+                makeTableSortable(`matrixAppRateTable${safeSuffix}`);
+                makeTableSortable(`matrixInProcessTable${safeSuffix}`);
+            });
+        }
+    </script>
+</body>
+</html>
